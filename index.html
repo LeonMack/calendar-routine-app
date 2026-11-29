@@ -1,0 +1,827 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training Week</title>
+<meta name="description" content="Weekly training calendar: lifting, combat, calisthenics, breaking and running.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Training">
+<meta name="theme-color" content="#eef0ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1112" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: gym whiteboard — a 7-column week of session cards, coloured by discipline, with a detail drawer per session. */
+:root{
+  --bg:#eef0ec; --surface:#ffffff; --surface-2:#e3e7e0; --fg:#15181a; --muted:#59625d; --line:#d2d8cf;
+  --ink:#2343d4; --ink-fg:#ffffff;
+  --lift:#2f5bea; --combat:#cf3537; --run:#14895b; --skill:#b0750a; --rest:#7f8883;
+  --scrim:rgba(14,20,17,.38); --shadow:0 18px 50px rgba(18,28,22,.18);
+  --bg2:#e6eaf3; --g1:rgba(47,91,234,.20); --g2:rgba(207,53,55,.13); --g3:rgba(20,137,91,.14); --glass:rgba(255,255,255,.55);
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1112; --surface:#171b1d; --surface-2:#1d2326; --fg:#e8ebe7; --muted:#9aa49e; --line:#2a3235;
+  --ink:#8ea4ff; --ink-fg:#0e1112;
+  --lift:#7593f8; --combat:#f06462; --run:#3fc58e; --skill:#e8ad3c; --rest:#7b847f;
+  --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark;
+  --bg2:#0b0f1c; --g1:rgba(98,128,255,.28); --g2:rgba(240,100,98,.16); --g3:rgba(63,197,142,.13); --glass:rgba(23,27,29,.55);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1112; --surface:#171b1d; --surface-2:#1d2326; --fg:#e8ebe7; --muted:#9aa49e; --line:#2a3235;
+  --ink:#8ea4ff; --ink-fg:#0e1112;
+  --lift:#7593f8; --combat:#f06462; --run:#3fc58e; --skill:#e8ad3c; --rest:#7b847f;
+  --scrim:rgba(0,0,0,.55); --shadow:0 18px 50px rgba(0,0,0,.5); color-scheme:dark;
+  --bg2:#0b0f1c; --g1:rgba(98,128,255,.28); --g2:rgba(240,100,98,.16); --g3:rgba(63,197,142,.13); --glass:rgba(23,27,29,.55);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.5 var(--f-body);-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(70vmax 50vmax at -5% -10%,var(--g1),transparent 62%),
+  radial-gradient(60vmax 45vmax at 105% 5%,var(--g2),transparent 60%),
+  radial-gradient(70vmax 55vmax at 50% 115%,var(--g3),transparent 62%),
+  linear-gradient(165deg,var(--bg) 0%,var(--bg2) 100%)}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wrap{max-width:1340px;margin:0 auto;padding-top:calc(28px + env(safe-area-inset-top,0px));padding-bottom:calc(56px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px}
+.eyebrow{font:500 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+.eyebrow b{color:var(--fg);font-weight:500}
+h1{margin:6px 0 0;font:700 clamp(40px,7vw,68px)/.92 var(--f-display);text-transform:uppercase;letter-spacing:-.01em;text-wrap:balance}
+h1 .yr{color:var(--muted);font-weight:500}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;background:var(--surface-2);border-radius:999px;padding:3px;border:1px solid var(--line)}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:999px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.nav{display:inline-flex;gap:4px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 14px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--muted)}
+.btn.icon{width:36px;height:36px;padding:0;justify-content:center}
+.btn.primary{background:var(--ink);color:var(--ink-fg);border-color:var(--ink)}
+.sync{font:500 12px/1 var(--f-mono);color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.sync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--rest)}
+.sync[data-s="synced"]::before{background:var(--run)}
+.sync[data-s="saving"]::before{background:var(--skill)}
+.sync[data-s="error"]::before{background:var(--combat)}
+
+/* progress strip */
+.strip{display:grid;gap:8px}
+.strip-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.strip-head strong{font:600 20px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em}
+.strip-head span{font:500 13px/1 var(--f-mono);color:var(--muted)}
+.bar{display:flex;gap:3px;height:12px}
+.bar i{display:block;border-radius:3px;background:color-mix(in srgb,var(--c) 22%,transparent);min-width:6px}
+.bar i.done{background:var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
+.plan-note{font-size:14px;color:var(--muted);background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px dashed var(--line);border-radius:10px;padding:10px 14px;max-width:80ch}
+
+/* week grid */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.day{background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:300px;min-width:0;transition:background .15s,border-color .15s}
+.day.today{border-color:var(--ink)}
+.day.over{background:color-mix(in srgb,var(--ink) 12%,transparent);border-color:var(--ink);border-style:dashed}
+.dh{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:2px 2px 4px}
+.dh .dn{font:700 18px/1 var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+.dh .dd{font:500 12px/1 var(--f-mono);color:var(--muted)}
+.day.today .dn{color:var(--ink)}
+.today-tag{font:600 10px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-fg);background:var(--ink);padding:3px 5px;border-radius:3px;margin-left:6px;vertical-align:2px}
+.free{font-size:13px;color:var(--muted);padding:8px 2px;font-style:italic}
+.cards{display:flex;flex-direction:column;gap:8px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 10px 10px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;cursor:grab;position:relative;text-align:left;transition:transform .12s,box-shadow .12s,opacity .12s}
+.card:hover{box-shadow:0 4px 14px rgba(0,0,0,.08);transform:translateY(-1px)}
+.card.optional{border-style:dashed;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.card.dragging{opacity:.4}
+.card.rest{background:transparent;border-style:dashed}
+.chip{grid-column:1;justify-self:start;font:600 10.5px/1 var(--f-body);letter-spacing:.09em;text-transform:uppercase;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);padding:4px 6px;border-radius:4px;white-space:nowrap}
+.ctitle{grid-column:1/-1;font:600 18px/1.08 var(--f-display);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+.cmeta{grid-column:1/-1;font:400 12px/1.35 var(--f-mono);color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px}
+.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.tag{font:500 11px/1 var(--f-mono);color:var(--muted);border:1px solid var(--line);padding:3px 5px;border-radius:4px}
+.tag.moved{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.check{grid-column:2;grid-row:1;width:26px;height:26px;border-radius:50%;border:2px solid var(--c);background:transparent;display:grid;place-items:center;padding:0;margin:-3px -2px 0 0}
+.check svg{width:14px;height:14px;opacity:0}
+.check:hover svg{opacity:.35}
+.card.done .check{background:var(--c)}
+.card.done .check svg{opacity:1;color:var(--surface)}
+.card.done .ctitle{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--c)}
+.card.done .cmeta,.card.done .ctitle{opacity:.6}
+.prog{grid-column:1/-1;height:3px;border-radius:2px;background:color-mix(in srgb,var(--c) 16%,transparent);overflow:hidden}
+.prog b{display:block;height:100%;background:var(--c)}
+
+.lift{--c:var(--lift)} .combat{--c:var(--combat)} .run{--c:var(--run)} .skill{--c:var(--skill)} .rest{--c:var(--rest)}
+
+.below{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.linkbtn{border:0;background:none;color:var(--ink);font-weight:600;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+
+/* summary */
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.panel{background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:grid;gap:12px;align-content:start;min-width:0}
+.panel h2{margin:0;font:700 20px/1 var(--f-display);text-transform:uppercase;letter-spacing:.03em}
+.big{font:700 54px/.9 var(--f-display);font-variant-numeric:tabular-nums}
+.big small{font:500 20px/1 var(--f-display);color:var(--muted)}
+.muted{color:var(--muted);font-size:14px}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:13px}
+.row .lab{font-weight:600}
+.row .val{font:500 12px/1 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{height:8px;border-radius:4px;background:color-mix(in srgb,var(--c) 16%,transparent);overflow:hidden}
+.track b{display:block;height:100%;background:var(--c);border-radius:4px}
+.cycle{display:flex;gap:4px}
+.cycle i{flex:1;height:30px;border-radius:5px;background:var(--surface-2);display:grid;place-items:center;font:500 12px/1 var(--f-mono);color:var(--muted);font-style:normal}
+.cycle i.on{background:var(--fg);color:var(--bg)}
+.cycle i.dl{border:1px dashed var(--muted)}
+.cycle i.dl.on{background:var(--skill);color:#111;border-color:var(--skill)}
+.rules{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.banner{background:color-mix(in srgb,var(--skill) 16%,var(--surface));border:1px solid color-mix(in srgb,var(--skill) 45%,transparent);border-radius:10px;padding:10px 14px;font-size:14px}
+.banner b{font-weight:600}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:var(--scrim);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--surface);z-index:21;box-shadow:var(--shadow);transform:translateX(105%);transition:transform .22s ease;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.drawer.open{transform:none}
+.dr-head{padding:calc(18px + env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) 14px 20px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.dr-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.dr-head h3{margin:0;font:700 32px/1 var(--f-display);text-transform:uppercase;text-wrap:balance}
+.dr-body{padding:18px max(20px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) 20px;overflow:auto;display:grid;gap:20px;align-content:start}
+.dr-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.done-btn{border:2px solid var(--c);background:transparent;color:var(--fg);border-radius:999px;padding:8px 16px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.done-btn[aria-pressed="true"]{background:var(--c);color:var(--surface)}
+.field{display:grid;gap:6px}
+.field label,.sec-h{font:600 11px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.movebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.notes{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px}
+.block{display:grid;gap:4px}
+.ex{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}
+.ex:last-child{border-bottom:0}
+.ex>input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;accent-color:var(--c)}
+.ex .en{cursor:pointer}
+.ex .el.last{color:var(--fg);opacity:.75}
+.log{grid-column:2/-1;display:grid;gap:6px;margin-top:6px}
+.setrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.setrow .sn{font:500 11px/1 var(--f-mono);color:var(--muted);width:14px;text-align:right}
+.setrow input{width:62px;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--surface-2);font:500 14px/1.2 var(--f-mono)}
+.setrow input.r{width:58px}
+.setrow select{padding:6px 6px;font-size:13px;border-radius:7px}
+.setrow .times{color:var(--muted);font-size:13px}
+.setrow .x{border:0;background:none;color:var(--muted);font-size:14px;padding:4px 6px;border-radius:6px}
+.setrow .x:hover{color:var(--combat)}
+.addset{justify-self:start;border:1px dashed color-mix(in srgb,var(--c) 55%,transparent);background:transparent;color:var(--c);border-radius:7px;padding:5px 10px;font-size:13px;font-weight:600}
+.hist{grid-column:2/-1;margin-top:4px}
+.hist summary{cursor:pointer;font:500 12px/1.4 var(--f-mono);color:var(--muted)}
+.hist ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px;font:400 12px/1.35 var(--f-mono)}
+.hist .hd{display:inline-block;min-width:54px;color:var(--muted)}
+.ex .en{font-weight:600;font-size:15px;line-height:1.3}
+.ex .et{font:500 13px/1.3 var(--f-mono);white-space:nowrap;text-align:right}
+.ex .el{grid-column:2/-1;font:400 12px/1.35 var(--f-mono);color:var(--muted)}
+.ex .el.new{color:var(--run)}
+.ex.ticked .en{text-decoration:line-through;color:var(--muted)}
+textarea{width:100%;min-height:90px;resize:vertical;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px}
+
+@media (max-width:980px){
+  .week{grid-template-columns:minmax(0,1fr)}
+  .day{display:grid;grid-template-columns:64px minmax(0,1fr);min-height:0;align-items:start}
+  .dh{flex-direction:column;align-items:flex-start;gap:4px;padding-top:6px}
+  .today-tag{margin-left:0}
+  .summary{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:520px){
+  .day{grid-template-columns:minmax(0,1fr)}
+  .dh{flex-direction:row;align-items:baseline}
+}
+.backup{display:grid;gap:10px}
+.backup .dr-actions{gap:8px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow" id="eyebrow"></div>
+      <h1 id="range"></h1>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Plan">
+        <button type="button" id="plan-new" data-plan="new">New plan</button>
+        <button type="button" id="plan-current" data-plan="current">Current plan</button>
+      </div>
+      <div class="nav">
+        <button type="button" class="btn icon" id="prev" aria-label="Previous week">‹</button>
+        <button type="button" class="btn" id="thisweek">This week</button>
+        <button type="button" class="btn icon" id="next" aria-label="Next week">›</button>
+      </div>
+      <button type="button" class="btn" id="backupBtn" aria-label="Back up or restore your data">Backup</button>
+    </div>
+  </header>
+
+  <section class="strip" aria-label="Week progress">
+    <div class="strip-head"><strong id="strip-title"></strong><span id="strip-sub"></span></div>
+    <div class="bar" id="bar"></div>
+    <div class="legend">
+      <span class="lift">Lifting</span><span class="combat">Combat</span><span class="skill">Calisthenics &amp; breaking</span><span class="run">Running</span><span class="rest">Rest</span>
+    </div>
+  </section>
+
+  <div id="planNote" class="plan-note" hidden></div>
+  <div id="deload" class="banner" hidden></div>
+
+  <section class="week" id="week" aria-label="Week calendar"></section>
+  <div class="below">
+    <span>Drag a session onto another day to move it for this week. Open a session to tick exercises or move it on every week.</span>
+    <button type="button" class="linkbtn" id="resetMoves">Undo this week's moves</button>
+  </div>
+
+  <section class="summary" id="summary"></section>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Session details">
+  <div class="dr-head" id="drHead"></div>
+  <div class="dr-body" id="drBody"></div>
+</aside>
+
+<script>
+(function(){
+const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const TYPE_LABEL={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
+const CYCLE_START=new Date(2026,10,30); // Mon 30 Nov 2026, week 1 of the 5-week cycle
+const LS="training-week-v1";
+
+const PLANS={
+ new:{label:"New plan",sessions:[
+  {id:"n-mon",day:0,type:"combat",title:"Combat double",time:"18:00–20:30",dur:150,
+   notes:["If Thai / Kickboxen is cancelled, take BJJ in Kursraum 2 instead.","Technique focus. No sparring for the first 2–3 months."],
+   blocks:[{h:"Courses",items:[
+    {n:"Thai / Kickboxen or BJJ",t:"18:00–19:30",l:"Kursraum 1 / Kursraum 2"},
+    {n:"MMA",t:"19:30–20:30",l:"Kursraum 2"}]}]},
+  {id:"n-tue",day:1,type:"lift",title:"Upper A",time:"After work",dur:75,
+   notes:["Skills first while you're fresh.","Rest 3 min on compound lifts, 1.5–2 min on isolation.","When every set hits the top of the range, add weight next time."],
+   blocks:[
+    {h:"Skill block · 15 min",items:[
+     {n:"Tuck L-sit (dip bars / parallettes)",t:"5 × 10–15 s"},
+     {n:"Wall handstand hold",t:"4 × 20–40 s"}]},
+    {h:"Main lifts",items:[
+     {n:"Bench press",t:"3 × 6–10",l:"Last: 67.5 kg × 9, 7"},
+     {n:"Pull-ups",t:"3 × max",l:"Last: 4 + band 7 · band 9 · reverse 5"},
+     {n:"T-row machine",t:"2 × 8–12",l:"Last: 110 kg × 5 · 100 kg × 5"},
+     {n:"Dips",t:"2 × max",l:"Last: BW × 9, 8"},
+     {n:"Cable lateral raises",t:"3 × 12–15",l:"Last: 7.5 kg × 8 · 5 kg × 14"},
+     {n:"Triceps cable pushdown",t:"2 × 10–12",l:"Last: 32.5 kg × 7 · 40 kg × 5"},
+     {n:"Biceps cable curl",t:"2 × 10–12",l:"Last: 20 kg × 9 · 22.5 kg × 9"}]}]},
+  {id:"n-tue-run",day:1,type:"run",title:"Intervals",time:"After Upper A",dur:30,optional:true,
+   notes:["Start at 10–11 km/h. Add 0.5 km/h once all four feel controlled.","Long-term target: 16 km/h for 4 × 4 min.","Short, quick steps. Stop if the right knee hurts."],
+   blocks:[{h:"Session",items:[
+    {n:"Easy warm-up jog",t:"8 min"},
+    {n:"Intervals @ 10–11 km/h",t:"4 × 4 min"},
+    {n:"Walk / easy jog between",t:"3 min"}]}]},
+  {id:"n-wed",day:2,type:"combat",title:"Combat double",time:"18:00–20:30",dur:150,
+   notes:["Backup if a course is cancelled: swap BJJ ↔ Thai / Kickboxen."],
+   blocks:[{h:"Courses",items:[
+    {n:"MMA",t:"18:00–19:00",l:"Kursraum 2"},
+    {n:"BJJ or Thai / Kickboxen",t:"19:00–20:30",l:"Kursraum 2 / Kursraum 1"}]}]},
+  {id:"n-thu",day:3,type:"lift",title:"Lower + Core",time:"After work",dur:70,
+   notes:["Bulgarian split squats: do your weaker left leg first and match the right to it.","If the knee hurts during squats or split squats, cut the range and tell a physio."],
+   blocks:[
+    {h:"Legs",items:[
+     {n:"Squat",t:"3 × 6–10",l:"Last: 60 kg × 10 · 70 kg × 8"},
+     {n:"Deadlift",t:"2 × 5–8",l:"Last: 100 kg × 10 · 110 kg × 7, 7"},
+     {n:"Bulgarian split squat",t:"2 × 8–12 /leg",l:"Last: 16 kg · L 7 R 10 · 9 both"},
+     {n:"Leg curl",t:"2 × 10–12",l:"New exercise",nw:true},
+     {n:"Leg extension",t:"2 × 10–12",l:"Last: 59 kg × 9, 9"},
+     {n:"Calf raises",t:"3 × 10–15",l:"New exercise",nw:true}]},
+    {h:"Core & neck",items:[
+     {n:"Dragon flag negatives",t:"3–4 × 3–5",l:"Last: holds of 4–5 s at 60–40°"},
+     {n:"L-sit or hanging leg raises",t:"3 × max"},
+     {n:"Ab crunch machine",t:"2 × 10–12",l:"Last: 99 kg × 10 · 110 kg × 9"},
+     {n:"Neck: ups, downs, sides",t:"2 × 15 each",l:"Last: 10 kg × 20 / 15"}]}]},
+  {id:"n-fri",day:4,type:"rest",title:"Rest day",time:"Full rest",dur:0,
+   notes:["Sleep, food, a walk. Rest is when the gains from the week settle in."],blocks:[]},
+  {id:"n-fri-box",day:4,type:"combat",title:"Boxen",time:"18:00–19:00",dur:60,optional:true,
+   notes:["Only if you feel fresh. Skip it in a deload week."],
+   blocks:[{h:"Course",items:[{n:"Boxen",t:"18:00–19:00",l:"Kursraum 1"}]}]},
+  {id:"n-sat",day:5,type:"lift",title:"Upper B",time:"09:00",dur:90,
+   notes:["The gym is open only 4 hours on Saturday, so start early.","Pick either the wide chest machine or pec flys. They do the same job."],
+   blocks:[
+    {h:"Skill block · 15 min",items:[
+     {n:"L-sit",t:"5 × max hold"},
+     {n:"Handstand kick-ups / wall walks",t:"10 min"}]},
+    {h:"Main lifts",items:[
+     {n:"Overhead press",t:"3 × 6–10",l:"Last: 20 kg × 7, 4"},
+     {n:"Lat pulldown",t:"3 × 8–12",l:"Last: 65 kg × 10, 10"},
+     {n:"Wide chest machine or pec flys",t:"3 × 8–12",l:"Last: 90 kg × 9, 7 · flys 63 kg × 8"},
+     {n:"Face pulls",t:"2 × 15",l:"New exercise",nw:true},
+     {n:"Overhead triceps extension",t:"2 × 10–12",l:"Last: 20 kg × 10, 7"},
+     {n:"Biceps curls (straight sets)",t:"2 × 8–12",l:"Last: 18 kg × 4 + 16 kg × 4–5"},
+     {n:"Shrugs",t:"2 × 12–15",l:"Last: 34 kg × 22, 15"}]}]},
+  {id:"n-sat-brk",day:5,type:"skill",title:"Breaking basics",time:"After Upper B",dur:30,
+   notes:["The freezes use the same strength as your L-sit and handstand work.","Later: look for a beginner breaking class or jam for feedback."],
+   blocks:[{h:"Foundations",items:[
+    {n:"Toprock",t:"5 min"},
+    {n:"6-step footwork",t:"8 min"},
+    {n:"Baby freeze",t:"5 × hold"},
+    {n:"Chair freeze",t:"5 × hold"}]}]},
+  {id:"n-sat-spar",day:5,type:"combat",title:"Sparring",time:"11:00–12:00",dur:60,optional:true,
+   notes:["Start after 2–3 months of technique classes, every other week."],
+   blocks:[{h:"Course",items:[{n:"Sparring",t:"11:00–12:00",l:"Kursraum 1"}]}]},
+  {id:"n-sun",day:6,type:"run",title:"Long easy run",time:"Outdoors",dur:75,
+   notes:["A pace where you can talk the whole time.","Add about 1 km per week: 11 km → 18 km, then you're ready for the half marathon.","If the knee hurts during runs, or still bothers you after 2–3 weeks, see a physio."],
+   blocks:[{h:"Run",items:[{n:"Easy long run",t:"11 km → +1 km/wk",l:"Last: 11 km in 1:55 h (8:30 /km)"}]}]},
+  {id:"n-sun-mob",day:6,type:"skill",title:"Footwork & mobility",time:"At home",dur:20,
+   notes:["The gym is closed on Sunday, so this is a home session."],
+   blocks:[{h:"Home",items:[
+    {n:"Breaking footwork drills",t:"10 min"},
+    {n:"Hips, shoulders, wrists mobility",t:"10 min"}]}]}
+ ]},
+ current:{label:"Current plan",rotation:true,
+  note:"Your 4-day rotation: legs, push, pull, core, then straight into the next round with no rest days, so each session comes up about twice a week. Set which session you're on today and the calendar follows from there.",
+  templates:{
+  push:{type:"lift",title:"Push day",time:"",dur:100,notes:["Rest 3:30–4:30 min between sets. 2 sets, add a 3rd on good days."],
+   blocks:[{h:"Exercises",items:[
+    {n:"Bench press",t:"2 sets",l:"Last: 67.5 kg × 9, 7"},
+    {n:"Dips",t:"2 sets",l:"Last: BW × 9, 8"},
+    {n:"Wide chest machine",t:"2 sets",l:"Last: 90 kg × 9, 7"},
+    {n:"Overhead press",t:"2 sets",l:"Last: 20 kg × 7, 4"},
+    {n:"Pec flys",t:"3 sets",l:"Last: 45 × 11 · 54 × 11 · 63 × 8"},
+    {n:"Triceps cable pushdown",t:"2 sets",l:"Last: 32.5 kg × 7 · 40 kg × 5"},
+    {n:"Triceps overhead",t:"2 sets",l:"Last: 20 kg × 10, 7"},
+    {n:"Cable lateral raises",t:"2 sets",l:"Last: 7.5 kg × 8 · 5 kg × 14"},
+    {n:"Skull crushers",t:"2 sets",l:"Last: 20 kg × 8, 6"}]}]},
+  pull:{type:"lift",title:"Pull day",time:"",dur:90,notes:["Avoid doing this right after a 2-hour boxing session."],
+   blocks:[{h:"Exercises",items:[
+    {n:"Pull-ups",t:"3 sets",l:"Last: 4 + band 7 · band 9 · reverse 5"},
+    {n:"Farmer walks",t:"2 laps",l:"Last: 44 kg, 1 lap × 2"},
+    {n:"T-row machine",t:"2 sets",l:"Last: 110 kg × 5 · 100 kg × 5"},
+    {n:"Lat machine",t:"2 sets",l:"Last: 65 kg × 10, 10"},
+    {n:"Biceps iso machine",t:"2 sets",l:"Last: 30 kg × 8, 5"},
+    {n:"Biceps cable curl",t:"2 sets",l:"Last: 20 kg × 9 · 22.5 kg × 9"},
+    {n:"Biceps curls",t:"2 drop sets",l:"Last: 18 kg × 4 + 16 kg × 4–5"},
+    {n:"Shrugs",t:"2 sets",l:"Last: 34 kg × 22, 15"}]}]},
+  legs:{type:"lift",title:"Leg day",time:"",dur:70,notes:["You can swap this for a long run (8 km+). Use the button above."],
+   blocks:[{h:"Exercises",items:[
+    {n:"Squats",t:"2 sets",l:"Last: 60 kg × 10 · 70 kg × 8"},
+    {n:"Deadlift",t:"3 sets",l:"Last: 100 kg × 10 · 110 kg × 7, 7"},
+    {n:"Bulgarian split squats",t:"2 sets",l:"Last: 16 kg · L 7 R 10 · 9 both"},
+    {n:"Leg extension",t:"2 sets",l:"Last: 59 kg × 9, 9"}]}],
+   alt:{type:"run",title:"Long run",time:"Instead of legs",dur:90,
+    notes:["Replaces leg day. 8 km or more at an easy pace.","Goal: half marathon.","Watch the right knee: short, quick steps, slow down if it complains."],
+    blocks:[{h:"Run",items:[{n:"Long easy run",t:"8 km+",l:"Last: 11 km in 1:55 h (8:30 /km) at −1 °C"}]}]}},
+  core:{type:"lift",title:"Core day",time:"",dur:60,notes:[],
+   blocks:[
+    {h:"Neck",items:[
+     {n:"Neck ups",t:"2 sets",l:"Last: 10 kg × 20, 15"},
+     {n:"Neck downs",t:"1 set",l:"Last: 10 kg × 15"},
+     {n:"Neck sides",t:"2 sets",l:"Last: 10 kg × 15, 11"}]},
+    {h:"Core",items:[
+     {n:"Plank",t:"2 holds",l:"Last: 2:10 · 1:10"},
+     {n:"Dragon flags",t:"2 tries",l:"Last: 4–5 s (60–40°) · 3–5 s (70–50°)"},
+     {n:"Incline sit-ups",t:"2 sets",l:"Last: 6 h.k + 4 h.k.k + 5 v.k · 5 h.k + 4 v.k"},
+     {n:"Ab crunch machine",t:"2 sets",l:"Last: 99 kg × 10 · 110 kg × 9"}]}]},
+  intervals:{type:"run",title:"Intervals",time:"Extra, after the workout",dur:30,optional:true,
+   notes:["Added on pull days: in your rotation they're always two days away from leg day or a long run.","Goal: 16 km/h for 4 × 4 min."],
+   blocks:[{h:"Session",items:[{n:"Interval run",t:"4 × 4 min"}]}]}
+ }}
+};
+
+/* ---------- dates ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const keyOf=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+function monday(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}
+function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const dn=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-dn+3);const fy=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-fy)/864e5-3+((fy.getUTCDay()+6)%7))/7)}
+const fmt=(d,o)=>d.toLocaleDateString("en-GB",o);
+const fmtMin=m=>m>=60?(Math.floor(m/60)+" h"+(m%60?" "+pad(m%60):"")):(m+" min");
+
+/* ---------- state ---------- */
+let store={weeks:{},defaults:{new:{},current:{}}};
+let view={plan:"new",week:monday(new Date())};
+try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s&&s.weeks)store=normalize(s)}catch(e){}
+try{const p=localStorage.getItem(LS+"-plan");if(p==="new"||p==="current")view.plan=p}catch(e){}
+function normalize(s){return{weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null}}}
+store=normalize(store);
+
+/* ---------- 4-day rotation (current plan) ---------- */
+const ROT=["legs","push","pull","core"];
+const ROT_LABEL={push:"Push",pull:"Pull",legs:"Legs",core:"Core"};
+function rotAnchor(){const m=store.rot.anchor&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(store.rot.anchor);return m?new Date(+m[1],m[2]-1,+m[3]):new Date(2026,10,23)}
+function rotAt(date){const diff=Math.round((date-rotAnchor())/864e5);return ROT[((diff%4)+4)%4]}
+function sessionsFor(planKey,week){
+  const p=PLANS[planKey];if(!p.rotation)return p.sessions;
+  const out=[];
+  for(let d=0;d<7;d++){
+    const k=rotAt(addDays(week,d));
+    out.push(Object.assign({},p.templates[k],{id:"c-"+k+"-"+d,day:d}));
+    if(k==="pull")out.push(Object.assign({},p.templates.intervals,{id:"c-int-"+d,day:d}));
+  }
+  return out;
+}
+/* ---------- set log ---------- */
+const UNITS=["kg","N.w","H.k","H.k.k","v.k","Band"];
+let logTimer=null;
+function dateOf(k){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k);return m?new Date(+m[1],m[2]-1,+m[3]):new Date()}
+function fmtSet(x){const w=x.w?String(x.w):"",u=x.u||"kg";const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
+function fmtSets(sets){return sets.filter(x=>x.w||x.r).map(fmtSet).join(" · ")}
+function logEntry(wk,s,k,name,dateKey){const x=inst(wk,view.plan,s.id,true);x.log=x.log||{};let e=x.log[k];if(!e||e.n!==name)e=x.log[k]={n:name,d:dateKey,sets:[]};e.d=dateKey;return e}
+// every earlier logged session of an exercise with this name, newest first (across both plans)
+function historyOf(name,beforeKey){
+  const out=[];
+  for(const wk in store.weeks){const w=store.weeks[wk];for(const pl in w){const p=w[pl];for(const sid in p){const lg=p[sid]&&p[sid].log;if(!lg)continue;
+    for(const k in lg){const e=lg[k];if(e&&e.n===name&&e.d&&e.d<beforeKey&&Array.isArray(e.sets)&&e.sets.some(x=>x.w||x.r))out.push(e)}}}}
+  return out.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0);
+}
+
+// a leg day the viewer swapped for a long run shows the run instead
+function shown(s,i){return (s.alt&&i&&i.alt)?Object.assign({},s,s.alt,{id:s.id,day:s.day,alt:s.alt}):s}
+
+function inst(wk,plan,sid,create){
+  let w=store.weeks[wk];
+  if(!w){if(!create)return {};w=store.weeks[wk]={}}
+  let p=w[plan];
+  if(!p){if(!create)return {};p=w[plan]={}}
+  let i=p[sid];
+  if(!i){if(!create)return {};i=p[sid]={}}
+  return i;
+}
+function effDay(wk,plan,s){const i=inst(wk,plan,s.id);if(typeof i.day==="number")return i.day;const d=store.defaults[plan][s.id];return typeof d==="number"?d:s.day}
+function baseDay(plan,s){const d=store.defaults[plan][s.id];return typeof d==="number"?d:s.day}
+function exCount(s){return s.blocks.reduce((a,b)=>a+b.items.length,0)}
+function exDone(i){return i.ex?Object.values(i.ex).filter(Boolean).length:0}
+
+/* ---------- saving (on this device) ---------- */
+let saveFailed=false;
+function save(){
+  try{localStorage.setItem(LS,JSON.stringify(store));saveFailed=false}
+  catch(e){if(!saveFailed)toast("Couldn't save on this device. Private browsing may be on.");saveFailed=true}
+}
+// ask the browser to keep our data even when storage runs low
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+let toastTimer=null;
+function toast(msg){
+  let t=document.getElementById("toast");
+  if(!t){t=document.createElement("div");t.id="toast";t.className="toast";t.setAttribute("role","status");document.body.append(t)}
+  t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},3200);
+}
+
+/* ---------- render ---------- */
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const CHECK_SVG='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>';
+
+function cycleWeek(wkDate){const diff=Math.round((wkDate-CYCLE_START)/(7*864e5));if(diff<0)return 0;return (diff%5)+1}
+
+function render(){
+  const plan=PLANS[view.plan],wk=keyOf(view.week),end=addDays(view.week,6),todayKey=keyOf(new Date());
+  document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.plan===view.plan)));
+  const isThis=keyOf(monday(new Date()))===wk;
+  $("eyebrow").innerHTML="";
+  $("eyebrow").append(el("span",null,"Week "+isoWeek(view.week)),el("span",null,"·"),Object.assign(el("b"),{textContent:plan.label}));
+  if(isThis)$("eyebrow").append(el("span",null,"·"),el("span",null,"This week"));
+  const sameMonth=view.week.getMonth()===end.getMonth();
+  $("range").innerHTML="";
+  $("range").append(document.createTextNode((sameMonth?fmt(view.week,{day:"numeric"}):fmt(view.week,{day:"numeric",month:"short"}))+" – "+fmt(end,{day:"numeric",month:"short"})+" "),el("span","yr",String(end.getFullYear())));
+  $("thisweek").disabled=isThis;
+
+  const pn=$("planNote");pn.hidden=!plan.note;pn.textContent=plan.note||"";
+  if(plan.rotation){
+    const row=el("div","movebox");row.style.marginTop="10px";
+    const lab=el("label",null,"Today's session:");lab.htmlFor="rotToday";lab.style.fontWeight="600";lab.style.color="var(--fg)";
+    const sel=el("select");sel.id="rotToday";
+    const today=new Date();const tnow=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+    ROT.forEach(k=>{const o=el("option",null,ROT_LABEL[k]);o.value=k;if(rotAt(tnow)===k)o.selected=true;sel.append(o)});
+    sel.addEventListener("change",()=>{store.rot.anchor=keyOf(addDays(tnow,-ROT.indexOf(sel.value)));save();render();toast("Rotation updated")});
+    row.append(lab,sel);pn.append(row);
+  }
+  const cw=cycleWeek(view.week);
+  const dl=$("deload");
+  if(view.plan==="new"&&cw===5){dl.hidden=false;dl.innerHTML="";dl.append(Object.assign(el("b"),{textContent:"Deload week. "}),document.createTextNode("Do half the sets on every lift, and keep combat to technique only: no hard rolling or sparring."))}else dl.hidden=true;
+
+  // grid
+  const grid=$("week");grid.innerHTML="";
+  const byDay=[[],[],[],[],[],[],[]];
+  sessionsFor(view.plan,view.week).forEach((s,idx)=>{byDay[effDay(wk,view.plan,s)].push([s,idx])});
+  for(let d=0;d<7;d++){
+    const date=addDays(view.week,d);
+    const col=el("div","day");col.dataset.day=d;
+    if(keyOf(date)===todayKey)col.classList.add("today");
+    const dh=el("div","dh");
+    const dn=el("span","dn",SHORT[d]);
+    if(keyOf(date)===todayKey){const t=el("span","today-tag","Today");dn.append(t)}
+    dh.append(dn,el("span","dd",fmt(date,{day:"2-digit",month:"short"})));
+    const cards=el("div","cards");
+    const list=byDay[d].sort((a,b)=>a[1]-b[1]);
+    if(!list.length)cards.append(el("div","free","Nothing planned"));
+    list.forEach(([s])=>cards.append(card(s,wk,d)));
+    col.append(dh,cards);
+    col.addEventListener("dragover",e=>{e.preventDefault();e.dataTransfer.dropEffect="move";col.classList.add("over")});
+    col.addEventListener("dragleave",e=>{if(!col.contains(e.relatedTarget))col.classList.remove("over")});
+    col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("over");const sid=e.dataTransfer.getData("text/plain");if(sid)moveWeek(sid,d)});
+    grid.append(col);
+  }
+  renderStrip(wk);renderSummary(wk,cw);
+}
+
+function card(s,wk,d){
+  const i=inst(wk,view.plan,s.id);s=shown(s,i);
+  const c=el("div","card "+s.type);
+  if(s.optional)c.classList.add("optional");
+  if(i.done)c.classList.add("done");
+  c.tabIndex=0;c.setAttribute("role","button");
+  c.setAttribute("aria-label",s.title+", "+DAYS[d]+(i.done?", done":""));
+  c.draggable=true;
+  c.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",s.id);e.dataTransfer.effectAllowed="move";c.classList.add("dragging")});
+  c.addEventListener("dragend",()=>c.classList.remove("dragging"));
+  c.addEventListener("click",()=>openDrawer(s.id));
+  c.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openDrawer(s.id)}});
+  const chip=el("span","chip",TYPE_LABEL[s.type]);
+  c.append(chip);
+  if(s.type!=="rest"){
+    const b=el("button","check");b.type="button";b.innerHTML=CHECK_SVG;
+    b.setAttribute("aria-label",(i.done?"Mark not done: ":"Mark done: ")+s.title);
+    b.addEventListener("click",e=>{e.stopPropagation();setDone(s.id,!i.done)});
+    c.append(b);
+  }
+  c.append(el("div","ctitle",s.title));
+  const meta=el("div","cmeta");
+  if(s.time)meta.append(el("span",null,s.time));
+  if(s.dur)meta.append(el("span",null,fmtMin(s.dur)));
+  const n=exCount(s);if(n&&s.type==="lift")meta.append(el("span",null,n+" exercises"));
+  if(meta.childNodes.length)c.append(meta);
+  const tags=el("div","tags");
+  if(s.optional)tags.append(el("span","tag","Optional"));
+  const bd=baseDay(view.plan,s);
+  if(d!==bd)tags.append(el("span","tag moved","Moved from "+SHORT[bd]));
+  if(i.note)tags.append(el("span","tag","Note"));
+  if(tags.childNodes.length)c.append(tags);
+  const total=exCount(s),dn=exDone(i);
+  if(total>1&&dn>0&&!i.done){const p=el("div","prog");const b=el("b");b.style.width=Math.round(dn/total*100)+"%";p.append(b);c.append(p)}
+  return c;
+}
+
+function renderStrip(wk){
+  const plan=PLANS[view.plan];
+  const bar=$("bar");bar.innerHTML="";
+  let planned=0,done=0,doneOpt=0;
+  sessionsFor(view.plan,view.week).forEach(s=>{
+    const i=inst(wk,view.plan,s.id);s=shown(s,i);
+    if(s.type==="rest")return;
+    if(!s.optional){planned++;if(i.done)done++}else if(i.done)doneOpt++;
+    if(s.optional&&!i.done)return;
+    const seg=el("i",s.type+(i.done?" done":""));seg.style.flex=String(Math.max(s.dur,20));seg.title=s.title+(i.done?" · done":"");
+    bar.append(seg);
+  });
+  $("strip-title").textContent=done+" of "+planned+" sessions done";
+  $("strip-sub").textContent=doneOpt?("+"+doneOpt+" optional"):(done===planned&&planned?"Full week. Nice.":"Optional sessions show up here once you do them");
+}
+
+function renderSummary(wk,cw){
+  const plan=PLANS[view.plan],sum=$("summary");sum.innerHTML="";
+  const types=["lift","combat","skill","run"];
+  const tot={},dn={};types.forEach(t=>{tot[t]=0;dn[t]=0});
+  let mins=0;
+  sessionsFor(view.plan,view.week).forEach(s=>{const i=inst(wk,view.plan,s.id);s=shown(s,i);if(s.type==="rest")return;if(!s.optional)tot[s.type]+=s.dur;if(i.done){dn[s.type]+=s.dur;mins+=s.dur}});
+  // panel 1
+  const p1=el("div","panel");p1.append(el("h2",null,"Training time"));
+  const big=el("div","big",fmtMin(mins).replace(" min",""));if(mins<60)big.append(el("small",null," min"));
+  p1.append(big);
+  const planned=types.reduce((a,t)=>a+tot[t],0);
+  p1.append(el("div","muted","of about "+fmtMin(planned)+" planned this week, not counting optional sessions."));
+  // panel 2
+  const p2=el("div","panel");p2.append(el("h2",null,"By discipline"));
+  const rows=el("div","rows");
+  types.forEach(t=>{if(!tot[t]&&!dn[t])return;const r=el("div","row "+t);r.append(el("span","lab",TYPE_LABEL[t]));const tr=el("div","track");const b=el("b");b.style.width=Math.min(100,tot[t]?Math.round(dn[t]/tot[t]*100):100)+"%";tr.append(b);r.append(tr,el("span","val",fmtMin(dn[t])+" / "+fmtMin(tot[t])));rows.append(r)});
+  p2.append(rows);
+  // panel 3
+  const p3=el("div","panel");
+  if(view.plan==="new"){
+    p3.append(el("h2",null,"5-week cycle"));
+    const cy=el("div","cycle");
+    for(let k=1;k<=5;k++){const c=el("i",(k===5?"dl":"")+(k===cw?" on":""),k===5?"Deload":"W"+k);cy.append(c)}
+    p3.append(cy);
+    p3.append(el("div","muted",cw===0?"The cycle starts Monday 30 Nov.":(cw===5?"This is the deload week.":"Week "+cw+" of 5. Deload in week 5.")));
+    const ul=el("ul","rules");
+    ["When every set reaches the top of its rep range, add weight next time.","Stop 0–2 reps short of failure.","Lifts dropping 2 weeks in a row? Cut one combat hour first, not lifting.","7–9 h sleep · 1.6–2 g protein per kg."].forEach(t=>ul.append(el("li",null,t)));
+    p3.append(ul);
+  }else{
+    p3.append(el("h2",null,"About this plan"));
+    p3.append(el("div","muted","Legs, push, pull, core on repeat with no rest days, so each comes up about twice a week. Leg day can be swapped for a long run, and intervals sit on pull days, two days away from legs. Log your sets in each session to see your progression."));
+  }
+  sum.append(p1,p2,p3);
+}
+
+/* ---------- actions ---------- */
+function setDone(sid,v){const wk=keyOf(view.week);const i=inst(wk,view.plan,sid,true);if(v)i.done=true;else delete i.done;save();render();if(openId===sid)renderDrawer()}
+function moveWeek(sid,d){
+  const wk=keyOf(view.week),s=sessionsFor(view.plan,view.week).find(x=>x.id===sid);if(!s)return;
+  const i=inst(wk,view.plan,sid,true);
+  if(d===baseDay(view.plan,s))delete i.day;else i.day=d;
+  save();render();if(openId===sid)renderDrawer();
+}
+function moveForever(sid,d){
+  const s=sessionsFor(view.plan,view.week).find(x=>x.id===sid);if(!s)return;
+  if(d===s.day)delete store.defaults[view.plan][sid];else store.defaults[view.plan][sid]=d;
+  // clear this week's override so the session follows its new default
+  const i=inst(keyOf(view.week),view.plan,sid);if(i&&typeof i.day==="number")delete i.day;
+  save();render();renderDrawer();
+}
+$("resetMoves").addEventListener("click",()=>{
+  const w=store.weeks[keyOf(view.week)];const p=w&&w[view.plan];
+  if(p)Object.values(p).forEach(i=>{delete i.day});save();render();
+});
+
+/* ---------- drawer ---------- */
+let openId=null,lastFocus=null,noteTimer=null;
+const drawer=$("drawer"),scrim=$("scrim");
+function openDrawer(sid){openId=sid;lastFocus=document.activeElement;renderDrawer();scrim.hidden=false;drawer.classList.add("open");drawer.setAttribute("aria-hidden","false");setTimeout(()=>{const c=$("drClose");if(c)c.focus()},30)}
+function closeDrawer(){if(!openId)return;openId=null;drawer.classList.remove("open");drawer.setAttribute("aria-hidden","true");scrim.hidden=true;if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
+scrim.addEventListener("click",closeDrawer);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+
+function renderBackup(){
+  drawer.className="drawer open lift";
+  const head=$("drHead");head.innerHTML="";
+  const top=el("div","dr-top");top.append(el("span","chip","Your data"));
+  const close=el("button","btn icon","✕");close.type="button";close.id="drClose";close.setAttribute("aria-label","Close");close.addEventListener("click",closeDrawer);
+  top.append(close);head.append(top,el("h3",null,"Backup"));
+  const body=$("drBody");body.innerHTML="";
+  const weeks=Object.keys(store.weeks).length;
+  body.append(el("div","muted","Your ticks, moves and notes are saved in this browser on this device only. Save a backup file now and then, and use it to move your data to another phone or computer."));
+  const f1=el("div","backup");f1.append(el("div","sec-h","Save a backup"));
+  const a1=el("div","dr-actions");
+  const ex=el("button","btn primary","Save backup file");ex.type="button";
+  ex.addEventListener("click",()=>{
+    const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot},null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+    toast("Backup saved to your downloads");
+  });
+  a1.append(ex,el("span","muted",weeks+(weeks===1?" week":" weeks")+" of data"));f1.append(a1);body.append(f1);
+  const f2=el("div","backup");const lab=el("label",null,"Restore from a backup file");lab.htmlFor="importFile";f2.append(lab);
+  const inp=el("input");inp.type="file";inp.id="importFile";inp.accept="application/json,.json";
+  inp.addEventListener("change",()=>{
+    const file=inp.files&&inp.files[0];if(!file)return;
+    const r=new FileReader();
+    r.onload=()=>{
+      try{const d=JSON.parse(String(r.result));if(!d||typeof d!=="object"||!d.weeks)throw new Error("bad");
+        store=normalize(d);save();render();toast("Backup restored");closeDrawer();}
+      catch(e){toast("That file isn't a training backup. Choose a file saved from this app.")}
+    };
+    r.readAsText(file);
+  });
+  f2.append(inp,el("div","muted","Restoring replaces what's on this device with the backup."));
+  body.append(f2);
+}
+$("backupBtn").addEventListener("click",()=>{openId="__backup";lastFocus=document.activeElement;renderBackup();scrim.hidden=false;drawer.classList.add("open");drawer.setAttribute("aria-hidden","false");setTimeout(()=>{const c=$("drClose");if(c)c.focus()},30)});
+
+function renderDrawer(){
+  if(openId==="__backup"){renderBackup();return}
+  const s0=sessionsFor(view.plan,view.week).find(x=>x.id===openId);if(!s0){closeDrawer();return}
+  const wk=keyOf(view.week),i=inst(wk,view.plan,s0.id),d=effDay(wk,view.plan,s0),bd=baseDay(view.plan,s0);
+  const s=shown(s0,i);
+  drawer.className="drawer open "+s.type;
+  const head=$("drHead");head.innerHTML="";
+  const top=el("div","dr-top");top.append(el("span","chip",TYPE_LABEL[s.type]+(s.optional?" · optional":"")));
+  const close=el("button","btn icon","✕");close.type="button";close.id="drClose";close.setAttribute("aria-label","Close");close.addEventListener("click",closeDrawer);
+  top.append(close);head.append(top,el("h3",null,s.title));
+  const meta=el("div","cmeta");meta.append(el("span",null,DAYS[d]+", "+fmt(addDays(view.week,d),{day:"numeric",month:"short"})));if(s.time)meta.append(el("span",null,s.time));if(s.dur)meta.append(el("span",null,fmtMin(s.dur)));
+  head.append(meta);
+
+  const body=$("drBody");body.innerHTML="";
+  if(s.type!=="rest"){
+    const acts=el("div","dr-actions");
+    const db=el("button","done-btn");db.type="button";db.setAttribute("aria-pressed",String(!!i.done));
+    db.innerHTML=CHECK_SVG.replace('aria-hidden="true"','aria-hidden="true" width="16" height="16"');
+    db.append(document.createTextNode(i.done?"Done":"Mark as done"));
+    db.addEventListener("click",()=>setDone(s.id,!i.done));
+    acts.append(db);
+    const total=exCount(s);if(total>1)acts.append(el("span","muted",exDone(i)+" / "+total+" ticked"));
+    body.append(acts);
+  }
+  if(s0.alt){
+    const sw=el("div","dr-actions");
+    const b=el("button","btn",i.alt?"Switch back to leg day":"Do a long run instead");b.type="button";
+    b.addEventListener("click",()=>{const x=inst(wk,view.plan,s0.id,true);if(x.alt)delete x.alt;else x.alt=true;delete x.ex;delete x.done;save();render();renderDrawer()});
+    sw.append(b,el("span","muted",i.alt?"Long run replaces leg day here.":"Long run (8 km+) replaces leg day."));
+    body.append(sw);
+  }
+  // move
+  const mv=el("div","field");const lab=el("label",null,"Day");lab.htmlFor="drDay";mv.append(lab);
+  const box=el("div","movebox");
+  const sel=el("select");sel.id="drDay";
+  DAYS.forEach((n,k)=>{const o=el("option",null,n+(k===bd?" (usual)":""));o.value=String(k);if(k===d)o.selected=true;sel.append(o)});
+  sel.addEventListener("change",()=>moveWeek(s.id,Number(sel.value)));
+  box.append(sel);
+  if(d!==bd&&!PLANS[view.plan].rotation){const keep=el("button","btn","Keep this day every week");keep.type="button";keep.addEventListener("click",()=>moveForever(s.id,d));box.append(keep)}
+  mv.append(box);
+  mv.append(el("div","muted",d!==bd?"Moved for this week only. Usually on "+DAYS[bd]+".":"Changing the day moves it for this week only."));
+  body.append(mv);
+
+  if(s.notes&&s.notes.length){const f=el("div","field");f.append(el("div","sec-h","Coach notes"));const ul=el("ul","notes");s.notes.forEach(n=>ul.append(el("li",null,n)));f.append(ul);body.append(f)}
+
+  const dateKey=keyOf(addDays(view.week,d));
+  s.blocks.forEach((b,bi)=>{
+    const blk=el("div","block");blk.append(el("div","sec-h",b.h));
+    b.items.forEach((it,ii)=>{
+      const k=bi+"-"+ii,on=!!(i.ex&&i.ex[k]);
+      const row=el("div","ex"+(on?" ticked":""));
+      const cb=el("input");cb.type="checkbox";cb.id="ex-"+s.id+"-"+k;cb.checked=on;
+      cb.addEventListener("change",()=>{
+        const x=inst(wk,view.plan,s.id,true);x.ex=x.ex||{};
+        if(cb.checked)x.ex[k]=true;else delete x.ex[k];
+        if(exCount(s)>0&&exDone(x)===exCount(s))x.done=true;
+        save();render();renderDrawer();
+      });
+      const nm=el("label","en",it.n);nm.htmlFor=cb.id;
+      row.append(cb,nm,el("span","et",it.t||""));
+
+      // last time: from your own log if there is one, otherwise the numbers from before the app
+      const hist=historyOf(it.n,dateKey);
+      if(hist.length)row.append(el("span","el last","Last · "+fmt(dateOf(hist[0].d),{weekday:"short",day:"numeric",month:"short"})+": "+fmtSets(hist[0].sets)));
+      else if(it.l)row.append(el("span","el"+(it.nw?" new":""),it.l.replace(/^Last:/,"Before the app:")));
+
+      // this session's sets
+      const sets=(i.log&&i.log[k]&&i.log[k].sets)||[];
+      const lg=el("div","log");
+      sets.forEach((st,j)=>{
+        const sr=el("div","setrow");
+        sr.append(el("span","sn",String(j+1)));
+        const w=el("input","w");w.id="w-"+s.id+"-"+k+"-"+j;w.inputMode="decimal";w.placeholder="kg";w.value=st.w||"";w.setAttribute("aria-label","Set "+(j+1)+" weight");
+        const u=el("select","u");u.id="u-"+s.id+"-"+k+"-"+j;u.setAttribute("aria-label","Set "+(j+1)+" type");
+        UNITS.forEach(x=>{const o=el("option",null,x);o.value=x;if((st.u||"kg")===x)o.selected=true;u.append(o)});
+        const r=el("input","r");r.id="r-"+s.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder="reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+" reps");
+        const x=el("button","x","✕");x.type="button";x.setAttribute("aria-label","Remove set "+(j+1));
+        const upd=()=>{
+          const e=logEntry(wk,s,k,it.n,dateKey);const t=e.sets[j];if(!t)return;
+          t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
+          const xi=inst(wk,view.plan,s.id,true);
+          if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;cb.checked=true;row.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
+          save();clearTimeout(logTimer);logTimer=setTimeout(render,400);
+        };
+        w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",upd);
+        x.addEventListener("click",()=>{const e=logEntry(wk,s,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){const xi=inst(wk,view.plan,s.id);delete xi.log[k]}save();render();renderDrawer()});
+        sr.append(w,u,el("span","times","×"),r,x);
+        lg.append(sr);
+      });
+      const add=el("button","addset",sets.length?"+ Set":"+ Log sets");add.type="button";
+      add.addEventListener("click",()=>{
+        const e=logEntry(wk,s,k,it.n,dateKey);
+        const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
+        e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});
+        save();renderDrawer();
+        const nr=document.getElementById("r-"+s.id+"-"+k+"-"+(e.sets.length-1));if(nr)nr.focus();
+      });
+      lg.append(add);
+      row.append(lg);
+
+      if(hist.length>1){
+        const dt=el("details","hist");dt.append(el("summary",null,"History ("+hist.length+")"));
+        const ol=el("ol");
+        hist.slice(0,8).forEach(h=>{const li=el("li");li.append(el("span","hd",fmt(dateOf(h.d),{day:"2-digit",month:"short"})),document.createTextNode(fmtSets(h.sets)));ol.append(li)});
+        dt.append(ol);row.append(dt);
+      }
+      blk.append(row);
+    });
+    body.append(blk);
+  });
+
+  const nf=el("div","field");const nl=el("label",null,"Your notes for this session");nl.htmlFor="drNote";nf.append(nl);
+  const ta=el("textarea");ta.id="drNote";ta.placeholder="How it felt, knee check, anything else…";ta.value=i.note||"";
+  ta.addEventListener("input",()=>{clearTimeout(noteTimer);noteTimer=setTimeout(()=>{const x=inst(wk,view.plan,s.id,true);const v=ta.value.trim();if(v)x.note=ta.value;else delete x.note;save();render()},600)});
+  nf.append(ta);body.append(nf);
+}
+
+/* ---------- controls ---------- */
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{view.plan=b.dataset.plan;try{localStorage.setItem(LS+"-plan",view.plan)}catch(e){}closeDrawer();render()}));
+$("prev").addEventListener("click",()=>{view.week=addDays(view.week,-7);closeDrawer();render()});
+$("next").addEventListener("click",()=>{view.week=addDays(view.week,7);closeDrawer();render()});
+$("thisweek").addEventListener("click",()=>{view.week=monday(new Date());closeDrawer();render()});
+
+render();
+// jump to the current week when the app comes back to the foreground on a new week
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){const m=monday(new Date());if(keyOf(m)!==keyOf(view.week)&&!openId&&lastSeenWeek!==keyOf(m)){view.week=m;render()}lastSeenWeek=keyOf(m)}});
+let lastSeenWeek=keyOf(monday(new Date()));
+if("serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+})();
+</script>
+</body>
+</html>
