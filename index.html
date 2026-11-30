@@ -1018,8 +1018,8 @@ if(sb){
   window.addEventListener("online",()=>{if(sbUser)pullState()});
 }
 function accountSection(){
+  if(!SYNC_ON)return document.createDocumentFragment(); // sync stays hidden until it's set up in config.js
   const sec=el("section","sec");sec.append(secH("Account & sync"));
-  if(!SYNC_ON){sec.append(el("div","muted","Sync isn't set up yet. Your data is saved on this device only."));return sec}
   const card=el("div","card panel");
   if(sbUser){
     const txt={ok:"Synced"+(lastSync?" · "+new Date(lastSync).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):""),syncing:"Syncing…",error:"Couldn't sync. Check your internet and try again."}[syncState]||"";
