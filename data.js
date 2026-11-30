@@ -113,10 +113,10 @@ window.TW_DATA = (function () {
         { n: "Toprock", t: "5 min" }, { n: "6-step footwork", t: "8 min" },
         { n: "Baby freeze", t: "5 × hold" }, { n: "Chair freeze", t: "5 × hold" } ] },
         { h: "Mobility", items: [ { n: "Hips, shoulders, wrists", t: "10 min" } ] }] },
-    { id: "n-sun-run", day: 6, type: "run", optional: true, title: "Easy run", time: "Outdoors", dur: 50,
+    { id: "n-sun-run", day: 6, type: "run", optional: true, title: "Run", time: "Outdoors", dur: 50,
       notes: ["Keeps the half marathon open long-term. Easy pace, short quick steps.",
               "If the right knee hurts during the run, stop and see a physio."],
-      blocks: [{ h: "Run", items: [ { n: "Easy run", t: "6–10 km", l: "Last: 11 km in 1:55 h (8:30 /km)" } ] }] }
+      blocks: [{ h: "Run", items: [ { n: "Distance run", t: "6–10 km", l: "Last: 11 km in 1:55 h (8:30 /km)" } ] }] }
   ];
 
   /* Skill families: colour and name. */

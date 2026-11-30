@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Training Week</title>
+<title>Awoke</title>
 <meta name="description" content="Weekly training: lifting, combat, calisthenics, breaking and running.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-title" content="Training">
+<meta name="apple-mobile-web-app-title" content="Awoke">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -338,6 +338,47 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .restbar.ready .rb-time{color:var(--run)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:40;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
 .preview-note{font-size:13px;color:var(--muted);text-align:center;padding:4px 0}
+/* brand */
+.brand{display:inline-flex;align-items:center;gap:6px;color:var(--fg);font-weight:800;letter-spacing:-.01em}
+.brand svg{width:18px;height:18px;border-radius:5px}
+.about{display:flex;gap:14px;align-items:center;padding:16px}
+.about svg{width:56px;height:56px;border-radius:15px;flex:none}
+.about strong{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em}
+
+/* runs */
+.run-big{display:grid;justify-items:center;gap:2px;padding:8px 0 4px}
+.run-big .v{font-size:76px;font-weight:800;letter-spacing:-.045em;line-height:1}
+.run-big .u{font-size:14px;color:var(--muted);font-weight:600}
+.gps{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;margin-bottom:8px;background:var(--surface-2);color:var(--muted)}
+.gps.ok{background:color-mix(in srgb,var(--run) 16%,transparent);color:var(--run)}
+.gps.wait{background:color-mix(in srgb,var(--skill) 16%,transparent);color:var(--skill)}
+.gps.bad{background:color-mix(in srgb,var(--combat) 16%,transparent);color:var(--combat)}
+.run-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.run-stat{padding:12px 10px;display:grid;gap:2px;justify-items:center;text-align:center}
+.run-stat .v{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.run-stat .l{font-size:12px;color:var(--muted);font-weight:500}
+.run-stat.flat{padding:4px 0}
+.splits{padding:6px 14px}
+.splits.flat{padding:0}
+.split{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.split:first-child{border-top:0}
+.split .k{font-weight:600}
+.split .p{font-weight:600;white-space:nowrap}
+.split .track{--c:var(--run)}
+.split.best .p{color:var(--run)}
+.split.part .k,.split.live .k{color:var(--muted)}
+.run-result{padding:14px;display:grid;gap:12px}
+.run-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pace-preview{font-size:15px;font-weight:700}
+.link.danger{color:var(--combat)}
+.center{text-align:center}
+.runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:999px;border:0;background:var(--run);color:#06231a;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
+.runbar strong{font-weight:800}
+.runbar .rb-dot{width:8px;height:8px;border-radius:50%;background:#06231a;animation:blink 1.2s infinite}
+.runbar .rb-open{opacity:.7}
+@keyframes blink{50%{opacity:.25}}
+body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -392,15 +433,15 @@ const PLANS={
     {n:"Biceps cable curl",t:"2 sets",l:"Last: 20 kg × 9 · 22.5 kg × 9"},
     {n:"Biceps curls",t:"2 drop sets",l:"Last: 18 kg × 4 + 16 kg × 4–5"},
     {n:"Shrugs",t:"2 sets",l:"Last: 34 kg × 22, 15"}]}]},
-  legs:{type:"lift",title:"Leg day",time:"",dur:70,notes:["You can swap this for a long run (8 km+). Use the button above."],
+  legs:{type:"lift",title:"Leg day",time:"",dur:70,notes:["You can swap this for a distance run (8 km+). Use the button above."],
    blocks:[{h:"Exercises",items:[
     {n:"Squats",t:"2 sets",l:"Last: 60 kg × 10 · 70 kg × 8"},
     {n:"Deadlift",t:"3 sets",l:"Last: 100 kg × 10 · 110 kg × 7, 7"},
     {n:"Bulgarian split squats",t:"2 sets",l:"Last: 16 kg · L 7 R 10 · 9 both"},
     {n:"Leg extension",t:"2 sets",l:"Last: 59 kg × 9, 9"}]}],
-   alt:{type:"run",title:"Long run",time:"Instead of legs",dur:90,
+   alt:{type:"run",title:"Distance run",time:"Instead of legs",dur:90,
     notes:["Replaces leg day. 8 km or more at an easy pace.","Goal: half marathon.","Watch the right knee: short, quick steps, slow down if it complains."],
-    blocks:[{h:"Run",items:[{n:"Long easy run",t:"8 km+",l:"Last: 11 km in 1:55 h (8:30 /km) at −1 °C"}]}]}},
+    blocks:[{h:"Run",items:[{n:"Distance run",t:"8 km+",l:"Last: 11 km in 1:55 h (8:30 /km) at −1 °C"}]}]}},
   core:{type:"lift",title:"Core day",time:"",dur:60,notes:[],
    blocks:[
     {h:"Neck",items:[
@@ -413,7 +454,7 @@ const PLANS={
      {n:"Incline sit-ups",t:"2 sets",l:"Last: 6 h.k + 4 h.k.k + 5 v.k · 5 h.k + 4 v.k"},
      {n:"Ab crunch machine",t:"2 sets",l:"Last: 99 kg × 10 · 110 kg × 9"}]}]},
   intervals:{type:"run",title:"Intervals",time:"Extra, after the workout",dur:30,optional:true,
-   notes:["Added on pull days: in your rotation they're always two days away from leg day or a long run.","Goal: 16 km/h for 4 × 4 min."],
+   notes:["Added on pull days: in your rotation they're always two days away from leg day or a distance run.","Goal: 16 km/h for 4 × 4 min."],
    blocks:[{h:"Session",items:[{n:"Interval run",t:"4 × 4 min"}]}]}
  }}
 };
@@ -445,6 +486,8 @@ const P={
 function ic(name,size){const s=document.createElement("span");s.className="ic"+(size?" "+size:"");s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(P[name]||"")+"</svg>";return s}
 const TYPE_ICON={lift:"lift",combat:"combat",run:"run",skill:"skill",rest:"rest"};
 
+const LOGO='<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="lgA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2350"/><stop offset="1" stop-color="#0a0d1e"/></linearGradient><radialGradient id="lgG" cx=".5" cy=".86" r=".5"><stop offset="0" stop-color="#ff9646" stop-opacity=".35"/><stop offset="1" stop-color="#ff9646" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" rx="22" fill="url(#lgA)"/><rect width="100" height="100" rx="22" fill="url(#lgG)"/><path d="M20 80h60" stroke="#fff" stroke-opacity=".55" stroke-width="3.2" stroke-linecap="round"/><path d="M28.5 74L50 35l21.5 39" fill="none" stroke="#fff" stroke-width="9.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="21.5" r="7.5" fill="#ffb547"/></svg>';
+function brandEl(){const b=document.createElement("span");b.className="brand";b.innerHTML=LOGO;b.append(document.createTextNode("Awoke"));return b}
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -526,6 +569,7 @@ function subline(s,i,d,wk){
   else if(s.skill)bits.push(s.blocks.length?s.time:"No skills picked");
   else if(s.type==="lift")bits.push(exCount(s)+" exercises · "+fmtMin(s.dur));
   else if(s.type==="rest")bits.push("Recover");
+  else if(s.type==="run"&&i.run)bits.push(runSummary(i.run));
   else{if(s.time)bits.push(s.time);if(s.dur)bits.push(fmtMin(s.dur))}
   return bits.join(" · ");
 }
@@ -602,6 +646,7 @@ function daySessions(c,d){return sessionsFor(c.plan,c.week).filter(s=>effDay(c.w
 function renderToday(m){
   const today=dayStart(new Date()),c=ctxFor(monday(today)),d=(today.getDay()+6)%7;
   setTop(fmt(today,{day:"numeric",month:"long"})+" · "+PLANS[view.plan].label,fmt(today,{weekday:"long"}));
+  $("tbEyebrow").textContent="";$("tbEyebrow").append(brandEl(),document.createTextNode(" · "+fmt(today,{day:"numeric",month:"long"})));
   const list=daySessions(c,d);
   const counted=list.filter(s=>s.type!=="rest"&&!s.optional),done=counted.filter(s=>inst(c.wk,c.plan,s.id).done).length;
   // hero
@@ -693,6 +738,12 @@ function renderProgress(m){
   if(!rec.length)lp.append(el("div","muted","Log sets in a session and your latest numbers show up here."));
   else{const l=el("div","lifts");rec.forEach(e=>{const r=el("div","lift-row");r.append(el("strong",null,e.n),el("span","d",fmt(dateOf(e.d),{day:"numeric",month:"short"})),el("span","s",fmtSets(e.sets)));l.append(r)});lp.append(l)}
   m.append(lp);
+  const runs=allRuns();const rp=el("div","card panel t-run");rp.append(secH("Runs"));
+  if(!runs.length)rp.append(el("div","muted","Track a run with GPS or enter it by hand. Distance, time and pace show up here."));
+  else{const wkKm=runs.filter(r=>r.d>=c.wk&&r.d<=keyOf(addDays(c.week,6))).reduce((a,r)=>a+r.km,0);
+    rp.append(el("div","muted",fmtKm(wkKm)+" km this week · "+fmtKm(runs.reduce((a,r)=>a+r.km,0))+" km in total"));
+    const l=el("div","lifts");runs.slice(0,6).forEach(r=>{const row=el("div","lift-row");row.append(el("strong",null,fmtKm(r.km)+" km"),el("span","d",fmt(dateOf(r.d),{day:"numeric",month:"short"})),el("span","s",fmtDur(r.sec)+" · "+fmtPace(r.sec/r.km)+" /km"+(r.splits&&r.splits.length?" · fastest km "+mmss(Math.min.apply(null,r.splits)):"")));l.append(row)});rp.append(l)}
+  m.append(rp);
   if(view.plan==="new"){
     // favourites
     const cnt={};for(const wk in store.weeks){const pp=store.weeks[wk].new;if(!pp)continue;for(const sid in pp){const i=pp[sid];if(!i.done||!i.courses)continue;for(const n in i.courses)if(i.courses[n])cnt[n]=(cnt[n]||0)+1}}
@@ -757,7 +808,7 @@ scrim.addEventListener("click",closeSheet);document.addEventListener("keydown",e
 function sheetHead(title){const h=$("shHead");h.innerHTML="";const b=el("button","icon-btn");b.type="button";b.id="shClose";b.setAttribute("aria-label","Close");b.append(ic("close"));b.addEventListener("click",closeSheet);h.append(b,el("span","sh-t",title||""),el("span",null,""));h.lastChild.style.width="40px"}
 function renderSheet(){
   $("shFoot").innerHTML="";$("shFoot").hidden=true;
-  if(sheet.kind==="session")renderSessionSheet();else if(sheet.kind==="skill")renderSkillSheet();else if(sheet.kind==="settings")renderSettings();
+  if(sheet.kind==="session")renderSessionSheet();else if(sheet.kind==="skill")renderSkillSheet();else if(sheet.kind==="settings")renderSettings();else if(sheet.kind==="run")renderRunSheet();
 }
 
 function renderSessionSheet(){
@@ -770,14 +821,16 @@ function renderSessionSheet(){
   const ht=el("div");ht.append(el("h3",null,s.title),el("div","muted",[TYPE[s.type],s.optional?"Optional":"",s.dur?fmtMin(s.dur):""].filter(Boolean).join(" · ")));hero.append(ht);body.append(hero);
 
   if(s0.flex)body.append(coursesSection(c,s0,i,d));
+  if(s.type==="run")body.append(runSection(c,s0,i,dateKey));
   if(s0.skill){const r=el("div","opt-row");if(!s.blocks.length)r.append(el("span","muted","You're not training any skills yet."));const b=el("button","btn tint");b.type="button";b.append(ic("tree","sm"),document.createTextNode("Open skill tree"));b.addEventListener("click",()=>{closeSheet();view.tab="skills";renderMain()});r.append(b);body.append(r)}
-  if(s0.alt){const r=el("div","opt-row");const b=el("button","btn tint");b.type="button";b.append(ic("swap","sm"),document.createTextNode(i.alt?"Switch back to leg day":"Do a long run instead"));
+  if(s0.alt){const r=el("div","opt-row");const b=el("button","btn tint");b.type="button";b.append(ic("swap","sm"),document.createTextNode(i.alt?"Switch back to leg day":"Do a distance run instead"));
     b.addEventListener("click",()=>{const x=inst(c.wk,c.plan,s0.id,true);if(x.alt)delete x.alt;else x.alt=true;delete x.ex;delete x.done;save();refresh()});r.append(b);body.append(r)}
 
   // exercises
   (s.blocks||[]).forEach((blk,bi)=>{
-    const sec=el("section","sec");sec.append(secH(blk.h));
-    blk.items.forEach((it,ii)=>sec.append(exerciseCard(c,s,s0,i,it,bi+"-"+ii,dateKey)));
+    const sec=el("section","sec");sec.append(secH(s.type==="run"?"Plan":blk.h));
+    if(s.type==="run"){const pc=el("div","card panel");const ul=el("ul","wo");blk.items.forEach(it=>{const li=el("li");li.append(el("span",null,it.n),el("span","s",it.t||""));ul.append(li)});pc.append(ul);sec.append(pc)}
+    else blk.items.forEach((it,ii)=>sec.append(exerciseCard(c,s,s0,i,it,bi+"-"+ii,dateKey)));
     body.append(sec);
   });
 
@@ -891,6 +944,7 @@ function renderSkillSheet(pop){
 
 function renderSettings(){
   sheetEl.className="sheet open";sheetHead("Settings");const body=$("shBody");body.innerHTML="";
+  const ab=el("div","card about");ab.innerHTML=LOGO;const at=el("div");at.append(el("strong",null,"Awoke"),el("span","muted","Lifting, combat, skills and running in one week."));ab.append(at);body.append(ab);
   const s1=el("section","sec");s1.append(secH("Plan"));
   [["new","New plan","5 combat days, 2 full-body sessions, skills, Sunday rest"],["current","Current plan","Your 4-day rotation: legs, push, pull, core"]].forEach(([k,t,d])=>{
     const b=el("button","card choice"+(view.plan===k?" on":""));b.type="button";b.append(el("span","rd"));const tx=el("div");tx.append(el("strong",null,t),el("span",null,d));b.append(tx);
@@ -922,7 +976,7 @@ function saveRest(){try{if(rest)localStorage.setItem(LS+"-timer",JSON.stringify(
 function drawRest(){if(!rest){rb.hidden=true;return}rb.hidden=false;const sec=(Date.now()-rest.start)/1000;$("rbLabel").textContent=rest.label;$("rbTime").textContent=mmss(sec);$("rbFill").style.width=Math.min(100,sec/restTarget*100)+"%";$("rbTarget").textContent=mmss(restTarget);
   const ready=sec>=restTarget;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}
 async function keepAwake(on){try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
-function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(false);drawRest()}
+function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(!!run);drawRest()}
 function startRest(label,ref){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false};saveRest();runTick()}
 function stopRest(silent){if(!rest)return;const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();
   if(ref){const x=inst(ref.wk,ref.plan,ref.sid),e=x.log&&x.log[ref.k],t=e&&e.sets[ref.j];if(t){t.rest=sec;save();if(sheet.kind==="session")renderSheet()}}if(!silent)toast("Rest "+mmss(sec)+(ref?" saved":""))}
@@ -931,6 +985,166 @@ $("rbReset").addEventListener("click",()=>{if(!rest)return;rest.start=Date.now()
 $("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(rest){keepAwake(true);drawRest()}renderMain()}});
 window.addEventListener("storage",e=>{if(e.key===LS){try{store=normalize(JSON.parse(e.newValue||"{}"))}catch(x){}refresh()}});
+
+/* ---------- runs: GPS tracking, manual entry, per-km splits ---------- */
+const R_KEY=LS+"-run";
+let run=null,watchId=null,gpsAcc=null,gpsErr=null,runTickId=null,finConfirm=false,discConfirm=false;
+try{const r=JSON.parse(localStorage.getItem(R_KEY)||"null");if(r&&r.ref&&r.status)run=r}catch(e){}
+function saveRun(){try{if(run)localStorage.setItem(R_KEY,JSON.stringify(run));else localStorage.removeItem(R_KEY)}catch(e){}}
+function runElapsed(){return run?run.accum+(run.status==="running"?Date.now()-run.segStart:0):0}
+function hav(a,b){const R=6371000,t=x=>x*Math.PI/180,dLa=t(b.lat-a.lat),dLo=t(b.lon-a.lon);const h=Math.sin(dLa/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function fmtDur(sec){sec=Math.max(0,Math.round(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?h+":"+pad(m)+":"+pad(s):m+":"+pad(s)}
+function fmtPace(spk){return (!isFinite(spk)||spk<=0||spk>5999)?"–:––":mmss(spk)}
+function fmtKm(km){return (Math.floor(km*100+1e-6)/100).toFixed(2)}
+function parseDur(v){v=String(v||"").trim();if(!v)return null;const p=v.split(":").map(x=>x.trim()===""?NaN:+x);if(p.some(isNaN))return NaN;
+  if(p.length===3)return p[0]*3600+p[1]*60+p[2];if(p.length===2)return p[0]*60+p[1];if(p.length===1)return Math.round(p[0]*60);return NaN}
+function runSummary(r){return fmtKm(r.km)+" km · "+fmtDur(r.sec)+" · "+fmtPace(r.sec/r.km)+" /km"}
+
+function onPos(pos){
+  if(!run)return;const c=pos.coords;gpsAcc=c.accuracy;gpsErr=null;
+  if(run.status!=="running"||c.accuracy>35){drawRun();return}
+  const p={lat:c.latitude,lon:c.longitude,t:pos.timestamp,e:runElapsed()},L=run.last;
+  if(!L){run.last=p;saveRun();drawRun();return}
+  const d=hav(L,p),dt=(p.t-L.t)/1000;
+  if(dt<=0)return;
+  if(d/dt>12){run.last=p;saveRun();return}          // GPS jump: faster than 43 km/h, don't count it
+  if(d<Math.max(3,c.accuracy*0.25))return;          // standing still / jitter
+  const prev=run.dist;run.dist+=d;
+  while(run.dist>=(run.splits.length+1)*1000){       // a kilometre was completed inside this step
+    const target=(run.splits.length+1)*1000,f=(target-prev)/d,eAt=L.e+f*(p.e-L.e);
+    run.splits.push(Math.round((eAt-run.splitE)/1000));run.splitE=eAt;
+  }
+  run.recent.push({d:run.dist,e:p.e});run.recent=run.recent.filter(x=>p.e-x.e<=30000);
+  run.last=p;saveRun();drawRun();
+}
+function startWatch(){
+  if(watchId!=null)return true;
+  if(!navigator.geolocation){gpsErr="none";return false}
+  watchId=navigator.geolocation.watchPosition(onPos,err=>{gpsErr=err.code===1?"denied":"weak";drawRun();if(err.code===1)toast("Location is blocked. Allow it for this site in your browser settings.")},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  return true;
+}
+function stopWatch(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;gpsAcc=null}
+function syncWake(){keepAwake(!!rest||!!run)}
+function runLoop(){clearInterval(runTickId);if(run){runTickId=setInterval(drawRun,500)}drawRun();document.body.classList.toggle("has-run",!!run)}
+function startRun(ref,label){
+  if(run){toast("A run is already going");return}
+  run={ref,label,status:"running",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,startedAt:Date.now()};
+  saveRun();if(!startWatch())toast("This device can't share its location, so GPS tracking won't work here.");
+  syncWake();runLoop();openSheet({kind:"run"});
+}
+function pauseRun(){if(!run||run.status!=="running")return;run.accum+=Date.now()-run.segStart;run.status="paused";run.last=null;run.recent=[];saveRun();renderSheet();drawRun()}
+function resumeRun(){if(!run||run.status!=="paused")return;run.segStart=Date.now();run.status="running";run.last=null;saveRun();renderSheet();drawRun()}
+function finishRun(){
+  if(!run)return;if(run.status==="running")run.accum+=Date.now()-run.segStart;
+  const sec=Math.round(run.accum/1000),ref=run.ref,rem=run.dist-run.splits.length*1000;
+  const res={km:+(run.dist/1000).toFixed(3),sec,splits:run.splits.slice(),gps:true,d:ref.dateKey};
+  if(rem>=50)res.part={m:Math.round(rem),sec:Math.round((run.accum-run.splitE)/1000)};
+  const x=inst(ref.wk,ref.plan,ref.sid,true);x.run=res;if(res.km>=0.1)x.done=true;save();
+  run=null;saveRun();stopWatch();syncWake();runLoop();finConfirm=false;
+  toast(res.km>=0.1?"Run saved: "+runSummary(res):"Run saved");
+  openSheet({kind:"session",sid:ref.sid,week:dateOf(ref.wk)});renderMain();
+}
+function discardRun(){run=null;saveRun();stopWatch();syncWake();runLoop();discConfirm=false;closeSheet();toast("Run discarded")}
+
+/* live numbers: update in place, no re-render */
+function drawRun(){
+  const bar=$("runbar");
+  if(!run){if(bar)bar.hidden=true;return}
+  const sec=runElapsed()/1000,km=run.dist/1000,avg=km>0.02?sec/km:NaN;
+  let cur=NaN;if(run.status==="running"&&run.recent.length>1){const a=run.recent[0],b=run.recent[run.recent.length-1];if(b.d-a.d>15)cur=((b.e-a.e)/1000)/((b.d-a.d)/1000)}
+  if(bar){bar.hidden=sheet.kind==="run";$("rbKm").textContent=fmtKm(km)+" km";$("rbDur").textContent=fmtDur(sec);$("rbState").textContent=run.status==="paused"?"Paused":"Running"}
+  if(sheet.kind!=="run")return;
+  const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
+  set("rnKm",fmtKm(km));set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":fmtPace(cur));
+  const g=$("rnGps");if(g){let t,cl;
+    if(gpsErr==="denied"){t="Location blocked";cl="bad"}else if(gpsErr==="none"){t="No GPS on this device";cl="bad"}
+    else if(gpsAcc==null){t="Searching for GPS…";cl="wait"}else if(gpsAcc>35){t="Weak GPS ±"+Math.round(gpsAcc)+" m";cl="wait"}else{t="GPS ±"+Math.round(gpsAcc)+" m";cl="ok"}
+    g.textContent=t;g.className="gps "+cl}
+  const sp=$("rnSplits");if(sp&&+sp.dataset.n!==run.splits.length+1){sp.dataset.n=run.splits.length+1;renderSplits(sp,run.splits,null,true)}
+  const live=$("rnLive");if(live){const inKm=(run.dist-run.splits.length*1000)/1000;live.textContent=fmtKm(inKm)+" km · "+fmtDur((runElapsed()-run.splitE)/1000)}
+}
+function renderSplits(box,splits,part,live){
+  box.innerHTML="";
+  if(!splits.length&&!part&&!live){box.append(el("div","muted","No full kilometre yet."));return}
+  const best=splits.length?Math.min.apply(null,splits):0,worst=splits.length?Math.max.apply(null,splits):0;
+  splits.forEach((s,ix)=>{const r=el("div","split");r.append(el("span","k","Km "+(ix+1)));const tr=el("div","track");const b=el("b");b.style.width=(worst?Math.max(18,Math.round(best/s*100)):100)+"%";tr.append(b);
+    r.append(tr,el("span","p",mmss(s)+" /km"));if(splits.length>1&&s===best)r.classList.add("best");box.append(r)});
+  if(part){const r=el("div","split part");r.append(el("span","k",(part.m/1000).toFixed(2)+" km"),el("span","track"),el("span","p",mmss(part.sec)+" · "+fmtPace(part.sec/(part.m/1000))+" /km"));box.append(r)}
+  if(live){const r=el("div","split live");r.append(el("span","k","Km "+(splits.length+1)),el("span","muted","in progress"),el("span","p"));r.lastChild.id="rnLive";box.append(r)}
+}
+
+function renderRunSheet(){
+  if(!run){closeSheet();return}
+  sheetEl.className="sheet open t-run";sheetHead(run.label||"Run");
+  const body=$("shBody");body.innerHTML="";
+  const g=el("span","gps wait","Searching for GPS…");g.id="rnGps";
+  const big=el("div","run-big");const kmv=el("span","v","0.00");kmv.id="rnKm";big.append(g,kmv,el("span","u","kilometres"));body.append(big);
+  const grid=el("div","run-grid");
+  [["rnTime","Time"],["rnAvg","Avg pace /km"],["rnCur","Current /km"]].forEach(([id,l])=>{const c=el("div","card run-stat");const v=el("span","v","–");v.id=id;c.append(v,el("span","l",l));grid.append(c)});
+  body.append(grid);
+  const sec=el("section","sec");sec.append(secH("Kilometres"));const sp=el("div","card splits");sp.id="rnSplits";sp.dataset.n="-1";sec.append(sp);body.append(sec);
+  const dsc=el("button","link danger",discConfirm?"Tap again to discard this run":"Discard run");dsc.type="button";dsc.style.justifySelf="center";
+  dsc.addEventListener("click",()=>{if(!discConfirm){discConfirm=true;renderSheet();setTimeout(()=>{discConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}discardRun()});
+  body.append(el("div","muted center","Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),dsc);
+  const f=$("shFoot");f.hidden=false;f.innerHTML="";const row=el("div","run-btns");
+  const pr=el("button","btn block "+(run.status==="running"?"":"primary"));pr.type="button";pr.append(document.createTextNode(run.status==="running"?"Pause":"Resume"));
+  pr.addEventListener("click",()=>{run.status==="running"?pauseRun():resumeRun()});
+  const fin=el("button","btn block done-btn");fin.type="button";fin.append(ic("check"),document.createTextNode(finConfirm?"Tap again to save":"Finish"));
+  fin.addEventListener("click",()=>{if(!finConfirm){finConfirm=true;renderSheet();setTimeout(()=>{finConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}finishRun()});
+  row.append(pr,fin);f.append(row);
+  drawRun();
+}
+
+/* run block inside a session */
+function runSection(c,s0,i,dateKey){
+  const sec=el("section","sec");sec.append(secH("Run"));
+  const r=i.run;
+  if(r&&!sheet.manual){
+    const card=el("div","card run-result");
+    const g=el("div","run-grid");[[fmtKm(r.km),"km"],[fmtDur(r.sec),"time"],[fmtPace(r.sec/r.km),"avg /km"]].forEach(([v,l])=>{const x=el("div","run-stat flat");x.append(el("span","v",v),el("span","l",l));g.append(x)});
+    card.append(g);
+    if((r.splits&&r.splits.length)||r.part){const sp=el("div","splits flat");renderSplits(sp,r.splits||[],r.part||null,false);card.append(sp)}
+    card.append(el("div","muted",r.gps?"Tracked with GPS":"Entered by hand"));
+    const row=el("div","opt-row");const ed=el("button","btn");ed.type="button";ed.textContent="Edit";ed.addEventListener("click",()=>{sheet.manual=true;renderSheet()});
+    const del=el("button","link danger",sheet.delRun?"Tap again to delete":"Delete run");del.type="button";
+    del.addEventListener("click",()=>{if(!sheet.delRun){sheet.delRun=true;renderSheet();setTimeout(()=>{sheet.delRun=false;if(sheet.kind==="session")renderSheet()},4000);return}const x=inst(c.wk,c.plan,s0.id,true);delete x.run;sheet.delRun=false;save();refresh();toast("Run deleted")});
+    row.append(ed,del);card.append(row);sec.append(card);
+  }else if(sheet.manual){
+    const card=el("div","card panel");
+    const f1=el("div","field");const l1=el("label",null,"Distance (km)");l1.htmlFor="mnKm";const km=el("input","inp");km.id="mnKm";km.inputMode="decimal";km.placeholder="e.g. 8.2";if(r)km.value=String(r.km);f1.append(l1,km);
+    const f2=el("div","field");const l2=el("label",null,"Time (h:mm:ss or mm:ss)");l2.htmlFor="mnTime";const tm=el("input","inp");tm.id="mnTime";tm.inputMode="text";tm.placeholder="e.g. 1:05:30";if(r)tm.value=fmtDur(r.sec);f2.append(l2,tm);
+    const pv=el("div","pace-preview","Pace –:–– /km");
+    const calc=()=>{const k=parseFloat(String(km.value).replace(",",".")),t=parseDur(tm.value);pv.textContent="Pace "+(k>0&&t>0?fmtPace(t/k):"–:––")+" /km";return {k,t}};
+    km.addEventListener("input",calc);tm.addEventListener("input",calc);calc();
+    const row=el("div","opt-row");const sv=el("button","btn primary","Save run");sv.type="button";const cn=el("button","btn","Cancel");cn.type="button";
+    sv.addEventListener("click",()=>{const {k,t}=calc();if(!(k>0)||!(t>0)){toast("Enter the distance in km and the time, like 45:30");return}
+      const x=inst(c.wk,c.plan,s0.id,true);const keep=x.run&&x.run.gps&&Math.abs(x.run.km-k)<0.001&&x.run.sec===t;
+      x.run=keep?x.run:{km:+k.toFixed(3),sec:t,splits:[],gps:false,d:dateKey};x.done=true;sheet.manual=false;save();refresh();toast("Run saved: "+runSummary(x.run))});
+    cn.addEventListener("click",()=>{sheet.manual=false;renderSheet()});row.append(sv,cn);
+    card.append(f1,f2,pv,row);sec.append(card);
+  }else{
+    const card=el("div","card panel");
+    const active=run&&run.ref&&run.ref.sid===s0.id&&run.ref.wk===c.wk;
+    const row=el("div","opt-row");
+    if(active){const b=el("button","btn primary");b.type="button";b.append(ic("run","sm"),document.createTextNode("Open the running tracker"));b.addEventListener("click",()=>openSheet({kind:"run"}));row.append(b)}
+    else{const b=el("button","btn primary");b.type="button";b.append(ic("run","sm"),document.createTextNode("Start GPS run"));
+      b.addEventListener("click",()=>{if(run){toast("Finish your other run first");openSheet({kind:"run"});return}startRun({wk:c.wk,plan:c.plan,sid:s0.id,dateKey},shown(s0,i).title)});
+      const m=el("button","btn","Enter manually");m.type="button";m.addEventListener("click",()=>{sheet.manual=true;renderSheet()});row.append(b,m)}
+    card.append(row,el("div","muted","GPS tracks distance, pace and every kilometre while Awoke stays open. Or type in your distance and time afterwards."));
+    sec.append(card);
+  }
+  const prev=runsBefore(dateKey)[0];if(prev)sec.append(el("div","muted","Last run "+fmt(dateOf(prev.d),{day:"numeric",month:"short"})+": "+runSummary(prev)));
+  return sec;
+}
+function allRuns(){const out=[];for(const wk in store.weeks){const w=store.weeks[wk];for(const pl in w){for(const sid in w[pl]){const r=w[pl][sid]&&w[pl][sid].run;if(r&&r.km>0&&r.d)out.push(r)}}}return out.sort((a,b)=>a.d<b.d?1:-1)}
+function runsBefore(k){return allRuns().filter(r=>r.d<k)}
+
+/* small bar while a run is going */
+const runbar=el("button","runbar");runbar.id="runbar";runbar.type="button";runbar.hidden=true;
+runbar.innerHTML='<span class="rb-dot"></span><span id="rbState">Running</span><strong id="rbKm">0.00 km</strong><span id="rbDur">0:00</span><span class="rb-open">Open</span>';
+runbar.addEventListener("click",()=>openSheet({kind:"run"}));document.body.append(runbar);
+if(run){if(run.status==="running")startWatch();syncWake();}
+runLoop();
 
 renderMain();runTick();
 if("serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}

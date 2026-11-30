@@ -1,7 +1,7 @@
 {
-  "name": "Training Week",
-  "short_name": "Training",
-  "description": "Weekly training calendar: lifting, combat, calisthenics, breaking and running.",
+  "name": "Awoke",
+  "short_name": "Awoke",
+  "description": "Lifting, combat, skills and running in one week.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
