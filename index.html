@@ -211,6 +211,22 @@ textarea{width:100%;min-height:90px;resize:vertical;background:var(--surface-2);
 }
 .backup{display:grid;gap:10px}
 .backup .dr-actions{gap:8px}
+.restbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:25;width:min(460px,calc(100% - 24px));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"main target stop" "track track track";gap:8px 10px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--fg);color:var(--bg);box-shadow:var(--shadow)}
+.rb-main{grid-area:main;display:grid;gap:2px;min-width:0}
+.rb-label{font:500 12px/1.2 var(--f-mono);opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-time{font:700 34px/1 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.rb-track{grid-area:track;height:5px;border-radius:3px;background:color-mix(in srgb,var(--bg) 22%,transparent);overflow:hidden}
+.rb-track b{display:block;height:100%;width:0;background:var(--skill);border-radius:3px;transition:width .25s linear}
+.restbar.ready .rb-track b{background:var(--run)}
+.restbar.ready .rb-time{color:var(--run)}
+.rb-target{grid-area:target;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);background:transparent;color:var(--bg);border-radius:999px;padding:6px 10px;font:500 12px/1 var(--f-mono)}
+.rb-stop{grid-area:stop}
+.restbar .btn.primary{background:var(--bg);color:var(--fg);border-color:var(--bg)}
+.setrow .tmr{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:7px;padding:5px 8px;font:500 12px/1 var(--f-mono)}
+.setrow .tmr svg{width:14px;height:14px}
+.setrow .tmr:hover{color:var(--fg);border-color:var(--muted)}
+.setrow .tmr.on{background:var(--c);border-color:var(--c);color:var(--surface)}
+.dr-body{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!important}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:30;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
 /* tabs */
 .tabs{display:inline-flex;gap:2px;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:4px}
@@ -846,7 +862,13 @@ function renderDrawer(){
         };
         w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",upd);
         x.addEventListener("click",()=>{const e=logEntry(wk,s,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){const xi=inst(wk,view.plan,s.id);delete xi.log[k]}save();render();renderDrawer()});
-        sr.append(w,u,el("span","times","×"),r,x);
+        const tb=el("button","tmr");tb.type="button";tb.setAttribute("aria-label","Start rest timer after set "+(j+1));
+        tb.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5V9l1.6 1.2M6.5 1.8h3"/></svg>';
+        const running=rest&&rest.ref&&rest.ref.sid===s.id&&rest.ref.k===k&&rest.ref.j===j;
+        if(running)tb.classList.add("on");
+        tb.append(document.createTextNode(running?"Resting":(st.rest?mmss(st.rest):"Rest")));
+        tb.addEventListener("click",()=>{if(running){stopRest();return}upd();startRest(it.n+" · set "+(j+1),{wk,plan:view.plan,sid:s.id,k,j});renderDrawer()});
+        sr.append(w,u,el("span","times","×"),r,tb,x);
         lg.append(sr);
       });
       const add=el("button","addset",sets.length?"+ Set":"+ Log sets");add.type="button";
@@ -1096,6 +1118,64 @@ function setTab(t){
   if(t==="skills")renderSkills();else render();
 }
 document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+
+/* ---------- rest timer ---------- */
+// counts up from the moment you start it; uses the clock, so it keeps running when the screen locks
+const TARGETS=[120,180,240,270];
+let rest=null,restTick=null,wakeLock=null,audioCtx=null;
+try{const r=JSON.parse(localStorage.getItem(LS+"-timer")||"null");if(r&&r.start&&Date.now()-r.start<3*3600e3)rest=r}catch(e){}
+let restTarget=180;try{const t=+localStorage.getItem(LS+"-target");if(TARGETS.indexOf(t)>=0)restTarget=t}catch(e){}
+const mmss=sec=>Math.floor(sec/60)+":"+pad(Math.floor(sec%60));
+
+const rb=el("div","restbar");rb.id="restbar";rb.hidden=true;rb.setAttribute("role","timer");rb.setAttribute("aria-live","off");
+rb.innerHTML='<div class="rb-main"><span class="rb-label" id="rbLabel"></span><span class="rb-time" id="rbTime">0:00</span></div>'+
+  '<div class="rb-track"><b id="rbFill"></b></div>'+
+  '<button type="button" class="rb-target" id="rbTarget" aria-label="Change rest target"></button>'+
+  '<button type="button" class="btn primary rb-stop" id="rbStop">Stop</button>';
+document.body.append(rb);
+
+function beep(){
+  try{if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=880;
+    g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.25,audioCtx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.5);
+    o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.55)}catch(e){}
+}
+function drawRest(){
+  if(!rest){rb.hidden=true;return}
+  rb.hidden=false;
+  const sec=(Date.now()-rest.start)/1000;
+  $("rbLabel").textContent=rest.label;
+  $("rbTime").textContent=mmss(sec);
+  $("rbFill").style.width=Math.min(100,sec/restTarget*100)+"%";
+  $("rbTarget").textContent="Target "+mmss(restTarget);
+  const ready=sec>=restTarget;rb.classList.toggle("ready",ready);
+  if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+}
+function saveRest(){try{if(rest)localStorage.setItem(LS+"-timer",JSON.stringify(rest));else localStorage.removeItem(LS+"-timer")}catch(e){}}
+async function keepAwake(on){
+  try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}
+      else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}
+}
+function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(false);drawRest()}
+// ref: where to save the rest time (the set you just did)
+function startRest(label,ref){
+  try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}
+  if(rest)stopRest(true);
+  rest={start:Date.now(),label,ref,alerted:false};saveRest();runTick();
+}
+function stopRest(silent){
+  if(!rest)return;
+  const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;
+  rest=null;saveRest();runTick();
+  if(ref){
+    const x=inst(ref.wk,ref.plan,ref.sid);const e=x.log&&x.log[ref.k];const t=e&&e.sets[ref.j];
+    if(t){t.rest=sec;save();if(openId===ref.sid)renderDrawer()}
+  }
+  if(!silent)toast("Rest "+mmss(sec)+(ref?" saved":""));
+}
+$("rbStop").addEventListener("click",()=>stopRest());
+$("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&rest){keepAwake(true);drawRest()}});
+runTick();
 
 /* ---------- controls ---------- */
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{view.plan=b.dataset.plan;try{localStorage.setItem(LS+"-plan",view.plan)}catch(e){}closeDrawer();render()}));

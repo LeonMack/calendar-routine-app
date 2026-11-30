@@ -1,8 +1,7 @@
 /* Training Week data: gym timetable, the new plan's sessions, and the skill trees. */
 window.TW_DATA = (function () {
 
-  /* HITness course plan (from the timetable "ab 04.05.2026"). m = minutes.
-     Friday MMA / BJJ times were not on the fetched page: check them at the gym. */
+  /* HITness course plan (from the timetable "ab 04.05.2026"). m = minutes. */
   const TIMETABLE = {
     0: [
       { n: "Thai / Kickboxen", t: "18:00–19:30", r: "Kursraum 1", m: 90 },
@@ -31,8 +30,8 @@ window.TW_DATA = (function () {
     4: [
       { n: "Boxen", t: "18:00–19:00", r: "Kursraum 1", m: 60 },
       { n: "Sandsack", t: "19:00–20:00", r: "Kursraum 1", m: 60 },
-      { n: "MMA", t: "time: check at gym", r: "Kursraum 2", m: 60 },
-      { n: "BJJ", t: "time: check at gym", r: "Kursraum 2", m: 90 }
+      { n: "MMA", t: "18:00–19:00", r: "Kursraum 2", m: 60 },
+      { n: "BJJ", t: "19:00–20:00", r: "Kursraum 2", m: 60 }
     ],
     5: [
       { n: "HITness Boxen", t: "09:00–10:00", r: "Kursraum 1", m: 60 },
