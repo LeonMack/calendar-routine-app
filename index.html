@@ -513,14 +513,20 @@ function sessionsFor(planKey,week){
 /* ---------- set log ---------- */
 // the set count in an exercise's header follows the sets you logged: "2 × 6–10" with 3 logged → "3 × 6–10"
 function setsLabel(t,n){
-  if(!n)return t;
-  const m=/^\s*\d+(?:[–-]\d+)?\s*×\s*(.+)$/.exec(t);if(m)return n+" × "+m[1];
-  return n+(n===1?" set":" sets");
+  const word=x=>x+(String(x)==="1"?" set":" sets");
+  if(n)return word(n);
+  const m=/^\s*(\d+(?:[–-]\d+)?)\s*(?:×|sets?\b|holds?\b|tries\b|try\b|drop sets?\b|laps?\b)/.exec(t);
+  return m?word(m[1]):t; // time-only items like "5 min" keep their time
 }
-const UNITS=["kg","N.w","H.k","H.k.k","v.k","Band"];
+// set types: weight, bodyweight positions, assistance bands (heavier band = more help) and time
+const UNITS=["kg","N.w","H.k","H.k.k","v.k","Band light","Band medium","Band heavy","Band extra heavy","Time"];
+const isTime=u=>u==="Time";
 let logTimer=null;
 function dateOf(k){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k);return m?new Date(+m[1],m[2]-1,+m[3]):new Date()}
-function fmtSet(x){const w=x.w?String(x.w):"",u=x.u||"kg";const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
+function fmtTime(r){r=String(r||"").trim();if(!r)return "–";return /^\d+(\.\d+)?$/.test(r)?r+" s":r}
+function fmtSet(x){const w=x.w?String(x.w):"",u=x.u||"kg";
+  if(isTime(u))return (w?w+" kg · ":"")+fmtTime(x.r);
+  const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
 function fmtSets(sets){return sets.filter(x=>x.w||x.r).map(fmtSet).join(" · ")}
 function logEntry(wk,s,k,name,dateKey){const x=inst(wk,view.plan,s.id,true);x.log=x.log||{};let e=x.log[k];if(!e||e.n!==name)e=x.log[k]={n:name,d:dateKey,sets:[]};e.d=dateKey;return e}
 // every earlier logged session of an exercise with this name, newest first (across both plans)
@@ -705,7 +711,7 @@ function renderSummary(wk,cw){
     p3.append(cy);
     p3.append(el("div","muted",cw===0?"The cycle starts Monday 30 Nov.":(cw===4?"This is the easy week.":"Week "+cw+" of 4. Easy week in week 4.")));
     const ul=el("ul","rules");
-    ["2 sets per exercise, a 3rd on good days. Both sets at the top of the range: add weight.","Rest until you can hit your reps again (3–4:30 min).","Build up to 5 combat days over a few weeks.","Lifts dropping 2 weeks in a row? Drop one combat session first.","7–9 h sleep · 1.6–2 g protein per kg · eat enough."].forEach(t=>ul.append(el("li",null,t)));
+    ["2 sets per exercise, a 3rd on good days. Goal on compounds: 10 reps. 10 on both sets: add weight next time.","Rest until you can hit your reps again (3–4:30 min).","Build up to 5 combat days over a few weeks.","Lifts dropping 2 weeks in a row? Drop one combat session first.","7–9 h sleep · 1.6–2 g protein per kg · eat enough."].forEach(t=>ul.append(el("li",null,t)));
     p3.append(ul);
   }else{
     p3.append(el("h2",null,"About this plan"));
@@ -848,7 +854,7 @@ function renderDrawer(){
       const nm=el("label","en",it.n);nm.htmlFor=cb.id;
       const nLogged=((i.log&&i.log[k]&&i.log[k].sets)||[]).length;
       const et=el("span","et"+(nLogged?" logged":""),setsLabel(it.t||"",nLogged));
-      if(nLogged&&it.t)et.title="Planned: "+it.t;
+      if(it.t)et.title="Plan: "+it.t;
       row.append(cb,nm,et);
 
       // last time: from your own log if there is one, otherwise the numbers from before the app
@@ -864,8 +870,8 @@ function renderDrawer(){
         sr.append(el("span","sn",String(j+1)));
         const w=el("input","w");w.id="w-"+s.id+"-"+k+"-"+j;w.inputMode="decimal";w.placeholder="kg";w.value=st.w||"";w.setAttribute("aria-label","Set "+(j+1)+" weight");
         const u=el("select","u");u.id="u-"+s.id+"-"+k+"-"+j;u.setAttribute("aria-label","Set "+(j+1)+" type");
-        UNITS.forEach(x=>{const o=el("option",null,x);o.value=x;if((st.u||"kg")===x)o.selected=true;u.append(o)});
-        const r=el("input","r");r.id="r-"+s.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder="reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+" reps");
+        UNITS.concat(UNITS.indexOf(st.u||"kg")<0?[st.u]:[]).forEach(x=>{const o=el("option",null,x);o.value=x;if((st.u||"kg")===x)o.selected=true;u.append(o)});
+        const r=el("input","r");r.id="r-"+s.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder=isTime(st.u)?"time":"reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+" reps");
         const x=el("button","x","✕");x.type="button";x.setAttribute("aria-label","Remove set "+(j+1));
         const upd=()=>{
           const e=logEntry(wk,s,k,it.n,dateKey);const t=e.sets[j];if(!t)return;
@@ -874,7 +880,7 @@ function renderDrawer(){
           if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;cb.checked=true;row.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
           save();clearTimeout(logTimer);logTimer=setTimeout(render,400);
         };
-        w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",upd);
+        w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd()});
         x.addEventListener("click",()=>{const e=logEntry(wk,s,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){const xi=inst(wk,view.plan,s.id);delete xi.log[k]}save();render();renderDrawer()});
         const tb=el("button","tmr");tb.type="button";tb.setAttribute("aria-label","Start rest timer after set "+(j+1));
         tb.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5V9l1.6 1.2M6.5 1.8h3"/></svg>';

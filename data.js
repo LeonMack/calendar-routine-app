@@ -54,7 +54,7 @@ window.TW_DATA = (function () {
     { id: "n-tue-l", day: 1, type: "lift", title: "Full body A", time: "After class · legs focus", dur: 70,
       notes: ["2 sets per exercise. Add a 3rd on good days.",
               "Rest until you can hit your reps again: about 3–4:30 min.",
-              "When both sets reach the top of the range, add weight next time.",
+              "Goal: 10 reps. Once both sets hit 10, add weight next time.",
               "Legs are trained here, four days before sparring."],
       blocks: [
         { h: "Legs", items: [
