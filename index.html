@@ -376,6 +376,7 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .goalbar .track{width:100%;height:10px;border-radius:5px}
 .pace-preview{font-size:15px;font-weight:700}
 .link.danger{color:var(--combat)}
+.gps-help{font-size:13px;color:var(--combat);text-align:center;max-width:300px;margin:6px auto 0;line-height:1.35}
 .run-start{min-height:56px;font-size:18px}
 .run-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
 .center{text-align:center}
@@ -1098,22 +1099,45 @@ function onPos(pos){
   run.recent.push({d:run.dist,e:p.e});run.recent=run.recent.filter(x=>p.e-x.e<=30000);
   run.last=p;saveRun();drawRun();
 }
+/* GPS: native background watcher in the app, browser GPS on the web. In the app the browser
+   GPS also starts as a backup if the native one errors or stays silent. Whichever source
+   delivers first is used, so the two never mix. */
+let webWatch=null,gpsSrc=null,gpsMsg=null,gpsTimer=null,gpsSince=0,gpsFixes=0;
+function gpsFrom(src){return pos=>{if(gpsSrc&&gpsSrc!==src)return;gpsSrc=src;gpsFixes++;gpsMsg=null;onPos(pos)}}
+function gpsFail(code,msg){gpsErr=code;gpsMsg=msg;drawRun()}
+function startWebWatch(){
+  if(webWatch!=null)return true;
+  if(!navigator.geolocation){if(!NATIVE)gpsFail("none","This device can't share its location.");return false}
+  webWatch=navigator.geolocation.watchPosition(gpsFrom("web"),err=>{
+    if(gpsSrc==="native")return;
+    if(err.code===1){gpsFail("denied",NATIVE?"Location is off for Awoke. Allow it in the phone's app settings.":"Location is blocked. Allow it for this site in your browser settings.");toast(gpsMsg)}
+    else gpsFail("weak",err.code===3?"No GPS fix yet. Go outside with a clear view of the sky.":"GPS error: "+(err.message||"position unavailable"));
+  },{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  return true;
+}
 function startWatch(){
-  if(watchId!=null)return true;
+  if(watchId!=null||webWatch!=null)return true;
+  gpsSrc=null;gpsErr=null;gpsMsg=null;gpsFixes=0;gpsSince=Date.now();
   const BG=NATIVE&&plug("BackgroundGeolocation");
   if(BG){ // native app: keeps tracking with the screen locked, with a notification
     watchId="pending";
-    askNotifications().then(()=>BG.addWatcher({backgroundTitle:"Awoke · run in progress",backgroundMessage:"Tracking distance and pace",requestPermissions:true,stale:false,distanceFilter:2},(loc,err)=>{
-      if(err){gpsErr=err.code==="NOT_AUTHORIZED"?"denied":"weak";drawRun();if(err.code==="NOT_AUTHORIZED")toast("Location is off for Awoke. Allow it in the phone's app settings.");return}
-      if(loc)onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy},timestamp:loc.time||Date.now()})
-    })).then(id=>{if(watchId==="pending")watchId=id;else if(id)BG.removeWatcher({id})}).catch(()=>{watchId=null;gpsErr="none";drawRun()});
+    const notif=Promise.race([askNotifications(),new Promise(r=>setTimeout(r,8000))]);
+    notif.then(()=>BG.addWatcher({backgroundTitle:"Awoke · run in progress",backgroundMessage:"Tracking distance and pace",requestPermissions:true,stale:false,distanceFilter:0},(loc,err)=>{
+      if(err){
+        if(err.code==="NOT_AUTHORIZED"){const off=/disabled/i.test(err.message||"");gpsFail("denied",off?"Location is switched off. Turn on Location in your phone's quick settings.":"Location is off for Awoke. Allow it in the phone's app settings (Precise, While using the app).");toast(gpsMsg);return}
+        gpsFail("weak","Phone GPS error: "+(err.message||err.code||"unknown")+". Trying backup GPS…");startWebWatch();return}
+      if(loc)gpsFrom("native")({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy},timestamp:loc.time||Date.now()});
+    })).then(id=>{if(watchId==="pending")watchId=id;else if(id)BG.removeWatcher({id})}).catch(e=>{watchId=null;gpsFail("weak","Phone GPS didn't start ("+((e&&e.message)||"unknown")+"). Using backup GPS.");startWebWatch()});
+    clearTimeout(gpsTimer);gpsTimer=setTimeout(()=>{if(run&&!gpsFixes)startWebWatch()},12000); // native silent: start the backup
     return true;
   }
-  if(!navigator.geolocation){gpsErr="none";return false}
-  watchId=navigator.geolocation.watchPosition(onPos,err=>{gpsErr=err.code===1?"denied":"weak";drawRun();if(err.code===1)toast("Location is blocked. Allow it for this site in your browser settings.")},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-  return true;
+  return startWebWatch();
 }
-function stopWatch(){if(NATIVE){if(watchId&&watchId!=="pending"){try{plug("BackgroundGeolocation").removeWatcher({id:watchId})}catch(e){}}}else if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;gpsAcc=null}
+function stopWatch(){
+  clearTimeout(gpsTimer);
+  if(NATIVE&&watchId&&watchId!=="pending"){try{plug("BackgroundGeolocation").removeWatcher({id:watchId})}catch(e){}}
+  if(webWatch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(webWatch);
+  watchId=null;webWatch=null;gpsAcc=null;gpsSrc=null;gpsErr=null;gpsMsg=null;gpsFixes=0}
 function syncWake(){keepAwake(!!rest||!!run)}
 function runLoop(){clearInterval(runTickId);if(run){runTickId=setInterval(drawRun,500)}drawRun();document.body.classList.toggle("has-run",!!run)}
 function startRun(ref,label,goal){
@@ -1122,9 +1146,9 @@ function startRun(ref,label,goal){
   saveRun();if(!startWatch())toast("This device can't share its location, so GPS tracking won't work here.");
   syncWake();runLoop();openSheet({kind:"run"});
 }
-function beginRun(){if(!run||run.status!=="ready")return;Object.assign(run,{status:"running",segStart:Date.now(),startedAt:Date.now(),last:null,recent:[]});saveRun();renderSheet();drawRun();try{nativeVibrate()}catch(e){}}
+function beginRun(){if(!run||run.status!=="ready")return;startWatch();Object.assign(run,{status:"running",segStart:Date.now(),startedAt:Date.now(),last:null,recent:[]});saveRun();renderSheet();drawRun();try{nativeVibrate()}catch(e){}}
 function pauseRun(){if(!run||run.status!=="running")return;run.accum+=Date.now()-run.segStart;run.status="paused";run.last=null;run.recent=[];saveRun();renderSheet();drawRun()}
-function resumeRun(){if(!run||run.status!=="paused")return;run.segStart=Date.now();run.status="running";run.last=null;saveRun();renderSheet();drawRun()}
+function resumeRun(){if(!run||run.status!=="paused")return;startWatch();run.segStart=Date.now();run.status="running";run.last=null;saveRun();renderSheet();drawRun()}
 function finishRun(){
   if(!run)return;if(run.status==="running")run.accum+=Date.now()-run.segStart;
   const sec=Math.round(run.accum/1000),ref=run.ref,rem=run.dist-run.splits.length*1000;
@@ -1151,8 +1175,11 @@ function drawRun(){
   if(run.goal){const f=$("rnGoalFill");if(f)f.style.width=Math.min(100,km/run.goal*100)+"%";set("rnGoalLeft",km>=run.goal?"Goal reached":fmtKm(run.goal-km)+" km to go")}set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":run.status==="ready"?"–:––":fmtPace(cur));
   const g=$("rnGps");if(g){let t,cl;
     if(gpsErr==="denied"){t="Location blocked";cl="bad"}else if(gpsErr==="none"){t="No GPS on this device";cl="bad"}
-    else if(gpsAcc==null){t="Searching for GPS…";cl="wait"}else if(gpsAcc>35){t="Weak GPS ±"+Math.round(gpsAcc)+" m";cl="wait"}else{t="GPS ±"+Math.round(gpsAcc)+" m";cl="ok"}
-    g.textContent=t;g.className="gps "+cl}
+    else if(gpsAcc==null){t=gpsErr==="weak"?"No GPS signal":"Searching for GPS…";cl=gpsErr==="weak"?"bad":"wait"}else if(gpsAcc>35){t="Weak GPS ±"+Math.round(gpsAcc)+" m";cl="wait"}else{t="GPS ±"+Math.round(gpsAcc)+" m";cl="ok"}
+    g.textContent=t;g.className="gps "+cl;
+    const h=$("rnGpsHelp");if(h){let m=gpsMsg;if(!m&&gpsAcc==null&&gpsSince&&Date.now()-gpsSince>20000)m="Still no signal. Check that Location is on and Awoke may use precise location, then step outside.";
+      if(!m&&gpsAcc!=null&&gpsAcc>35)m="Signal too weak to count distance yet (needs ±35 m). It usually improves outside after a minute.";
+      h.textContent=m||"";h.hidden=!m}}
   const sp=$("rnSplits");if(sp&&+sp.dataset.n!==run.splits.length+1){sp.dataset.n=run.splits.length+1;renderSplits(sp,run.splits,null,run.status!=="ready")}
   const live=$("rnLive");if(live){const inKm=(run.dist-run.splits.length*1000)/1000;live.textContent=fmtKm(inKm)+" km · "+fmtDur((runElapsed()-run.splitE)/1000)}
 }
@@ -1170,8 +1197,8 @@ function renderRunSheet(){
   if(!run){closeSheet();return}
   sheetEl.className="sheet open t-run";sheetHead(run.label||"Run");
   const body=$("shBody");body.innerHTML="";
-  const g=el("span","gps wait","Searching for GPS…");g.id="rnGps";
-  const big=el("div","run-big");const kmv=el("span","v","0.00");kmv.id="rnKm";big.append(g,kmv,el("span","u",run.goal?"of "+run.goal+" km goal":"kilometres"));body.append(big);
+  const g=el("span","gps wait","Searching for GPS…");g.id="rnGps";const gh=el("div","gps-help");gh.id="rnGpsHelp";gh.hidden=true;
+  const big=el("div","run-big");const kmv=el("span","v","0.00");kmv.id="rnKm";big.append(g,gh,kmv,el("span","u",run.goal?"of "+run.goal+" km goal":"kilometres"));body.append(big);
   if(run.goal){const gb=el("div","goalbar t-run");const tr=el("div","track");const b=el("b");b.id="rnGoalFill";tr.append(b);const lt=el("span","muted");lt.id="rnGoalLeft";gb.append(tr,lt);body.append(gb)}
   const grid=el("div","run-grid");
   [["rnTime","Time"],["rnAvg","Avg pace /km"],["rnCur","Current /km"]].forEach(([id,l])=>{const c=el("div","card run-stat");const v=el("span","v","–");v.id=id;c.append(v,el("span","l",l));grid.append(c)});
