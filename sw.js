@@ -1,6 +1,6 @@
 // Offline cache for Training Week. Bump VERSION whenever you change any app file,
 // so phones pick up the new version on their next start.
-const VERSION = "training-week-v9";
+const VERSION = "training-week-v10";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -44,8 +44,6 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
-  // the design preview in /beta/ runs without the offline cache
-  if (url.pathname.indexOf("/beta/") >= 0) return;
 
   // Pages: try the network first so updates arrive, fall back to the cached app offline.
   if (req.mode === "navigate") {
