@@ -376,6 +376,7 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .goalbar .track{width:100%;height:10px;border-radius:5px}
 .pace-preview{font-size:15px;font-weight:700}
 .link.danger{color:var(--combat)}
+.run-start{min-height:56px;font-size:18px}
 .run-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
 .center{text-align:center}
 .runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:999px;border:0;background:var(--run);color:#06231a;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
@@ -1117,10 +1118,11 @@ function syncWake(){keepAwake(!!rest||!!run)}
 function runLoop(){clearInterval(runTickId);if(run){runTickId=setInterval(drawRun,500)}drawRun();document.body.classList.toggle("has-run",!!run)}
 function startRun(ref,label,goal){
   if(run){toast("A run is already going");return}
-  run={ref,label,goal:goal||null,goalHit:false,status:"running",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,startedAt:Date.now()};
+  run={ref,label,goal:goal||null,goalHit:false,status:"ready",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,startedAt:Date.now()};
   saveRun();if(!startWatch())toast("This device can't share its location, so GPS tracking won't work here.");
   syncWake();runLoop();openSheet({kind:"run"});
 }
+function beginRun(){if(!run||run.status!=="ready")return;Object.assign(run,{status:"running",segStart:Date.now(),startedAt:Date.now(),last:null,recent:[]});saveRun();renderSheet();drawRun();try{nativeVibrate()}catch(e){}}
 function pauseRun(){if(!run||run.status!=="running")return;run.accum+=Date.now()-run.segStart;run.status="paused";run.last=null;run.recent=[];saveRun();renderSheet();drawRun()}
 function resumeRun(){if(!run||run.status!=="paused")return;run.segStart=Date.now();run.status="running";run.last=null;saveRun();renderSheet();drawRun()}
 function finishRun(){
@@ -1133,7 +1135,7 @@ function finishRun(){
   toast(res.km>=0.1?"Run saved: "+runSummary(res):"Run saved");
   openSheet({kind:"session",sid:ref.sid,week:dateOf(ref.wk)});renderMain();
 }
-function resetRun(){if(!run)return;Object.assign(run,{accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,goalHit:false,startedAt:Date.now()});rstConfirm=false;saveRun();renderSheet();drawRun();toast("Run reset to 0:00")}
+function resetRun(){if(!run)return;Object.assign(run,{status:"ready",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,goalHit:false,startedAt:Date.now()});rstConfirm=false;finConfirm=false;saveRun();renderSheet();drawRun();toast("Reset. Tap Start when you're ready")}
 function discardRun(){run=null;saveRun();stopWatch();syncWake();runLoop();discConfirm=false;closeSheet();toast("Run discarded")}
 
 /* live numbers: update in place, no re-render */
@@ -1142,16 +1144,16 @@ function drawRun(){
   if(!run){if(bar)bar.hidden=true;return}
   const sec=runElapsed()/1000,km=run.dist/1000,avg=km>0.02?sec/km:NaN;
   let cur=NaN;if(run.status==="running"&&run.recent.length>1){const a=run.recent[0],b=run.recent[run.recent.length-1];if(b.d-a.d>15)cur=((b.e-a.e)/1000)/((b.d-a.d)/1000)}
-  if(bar){bar.hidden=sheet.kind==="run";$("rbKm").textContent=fmtKm(km)+" km";$("rbDur").textContent=fmtDur(sec);$("rbState").textContent=run.status==="paused"?"Paused":"Running"}
+  if(bar){bar.hidden=sheet.kind==="run";$("rbKm").textContent=fmtKm(km)+" km";$("rbDur").textContent=fmtDur(sec);$("rbState").textContent=run.status==="paused"?"Paused":run.status==="ready"?"Ready":"Running"}
   if(sheet.kind!=="run")return;
   const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
   set("rnKm",fmtKm(km));
-  if(run.goal){const f=$("rnGoalFill");if(f)f.style.width=Math.min(100,km/run.goal*100)+"%";set("rnGoalLeft",km>=run.goal?"Goal reached":fmtKm(run.goal-km)+" km to go")}set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":fmtPace(cur));
+  if(run.goal){const f=$("rnGoalFill");if(f)f.style.width=Math.min(100,km/run.goal*100)+"%";set("rnGoalLeft",km>=run.goal?"Goal reached":fmtKm(run.goal-km)+" km to go")}set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":run.status==="ready"?"–:––":fmtPace(cur));
   const g=$("rnGps");if(g){let t,cl;
     if(gpsErr==="denied"){t="Location blocked";cl="bad"}else if(gpsErr==="none"){t="No GPS on this device";cl="bad"}
     else if(gpsAcc==null){t="Searching for GPS…";cl="wait"}else if(gpsAcc>35){t="Weak GPS ±"+Math.round(gpsAcc)+" m";cl="wait"}else{t="GPS ±"+Math.round(gpsAcc)+" m";cl="ok"}
     g.textContent=t;g.className="gps "+cl}
-  const sp=$("rnSplits");if(sp&&+sp.dataset.n!==run.splits.length+1){sp.dataset.n=run.splits.length+1;renderSplits(sp,run.splits,null,true)}
+  const sp=$("rnSplits");if(sp&&+sp.dataset.n!==run.splits.length+1){sp.dataset.n=run.splits.length+1;renderSplits(sp,run.splits,null,run.status!=="ready")}
   const live=$("rnLive");if(live){const inKm=(run.dist-run.splits.length*1000)/1000;live.textContent=fmtKm(inKm)+" km · "+fmtDur((runElapsed()-run.splitE)/1000)}
 }
 function renderSplits(box,splits,part,live){
@@ -1179,14 +1181,16 @@ function renderRunSheet(){
   dsc.addEventListener("click",()=>{if(!discConfirm){discConfirm=true;renderSheet();setTimeout(()=>{discConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}discardRun()});
   const rst=el("button","link",rstConfirm?"Tap again to reset":"Reset time & distance");rst.type="button";
   rst.addEventListener("click",()=>{if(!rstConfirm){rstConfirm=true;renderSheet();setTimeout(()=>{rstConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}resetRun()});
-  const links=el("div","run-links");links.append(rst,dsc);
-  body.append(el("div","muted center",NATIVE?"You can lock your phone. Awoke keeps tracking in the background and shows a notification while the run is going.":"Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),links);
+  const ready=run.status==="ready";
+  const links=el("div","run-links");if(!ready)links.append(rst);links.append(dsc);
+  body.append(el("div","muted center",ready?"Wait for a green GPS signal, then tap Start. Time and distance only count after that.":NATIVE?"You can lock your phone. Awoke keeps tracking in the background and shows a notification while the run is going.":"Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),links);
   const f=$("shFoot");f.hidden=false;f.innerHTML="";const row=el("div","run-btns");
   const pr=el("button","btn block "+(run.status==="running"?"":"primary"));pr.type="button";pr.append(document.createTextNode(run.status==="running"?"Pause":"Resume"));
   pr.addEventListener("click",()=>{run.status==="running"?pauseRun():resumeRun()});
   const fin=el("button","btn block done-btn");fin.type="button";fin.append(ic("check"),document.createTextNode(finConfirm?"Tap again to save":"Finish"));
   fin.addEventListener("click",()=>{if(!finConfirm){finConfirm=true;renderSheet();setTimeout(()=>{finConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}finishRun()});
-  row.append(pr,fin);f.append(row);
+  if(ready){const st=el("button","btn block primary run-start");st.type="button";st.append(ic("run","sm"),document.createTextNode("Start"));st.addEventListener("click",beginRun);f.append(st)}
+  else{row.append(pr,fin);f.append(row)}
   drawRun();
 }
 
@@ -1248,7 +1252,7 @@ function runsBefore(k){return allRuns().filter(r=>r.d<k)}
 const runbar=el("button","runbar");runbar.id="runbar";runbar.type="button";runbar.hidden=true;
 runbar.innerHTML='<span class="rb-dot"></span><span id="rbState">Running</span><strong id="rbKm">0.00 km</strong><span id="rbDur">0:00</span><span class="rb-open">Open</span>';
 runbar.addEventListener("click",()=>openSheet({kind:"run"}));document.body.append(runbar);
-if(run){if(run.status==="running")startWatch();syncWake();}
+if(run){if(run.status==="running"||run.status==="ready")startWatch();syncWake();}
 runLoop();
 
 renderMain();runTick();
