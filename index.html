@@ -405,7 +405,6 @@ body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 </section>
 
 <script src="data.js"></script>
-<script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
 <script>
 (function(){
@@ -1248,7 +1247,7 @@ if(run){if(run.status==="running")startWatch();syncWake();}
 runLoop();
 
 renderMain();runTick();
-if(!NATIVE&&"serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+if("serviceWorker" in navigator&&location.protocol!=="file:"&&location.hostname!=="localhost"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 })();
 </script>
 </body>

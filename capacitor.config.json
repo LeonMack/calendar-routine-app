@@ -10,5 +10,10 @@
       "smallIcon": "ic_stat_awoke",
       "iconColor": "#3b5bdb"
     }
+  },
+  "server": {
+    "url": "https://leonmack.github.io/calendar-routine-app/",
+    "cleartext": false,
+    "errorPath": "error.html"
   }
 }
