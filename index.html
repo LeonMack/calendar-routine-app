@@ -376,6 +376,7 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .goalbar .track{width:100%;height:10px;border-radius:5px}
 .pace-preview{font-size:15px;font-weight:700}
 .link.danger{color:var(--combat)}
+.run-links{display:flex;justify-content:center;gap:24px;flex-wrap:wrap}
 .center{text-align:center}
 .runbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:29;display:flex;align-items:center;gap:10px;height:46px;padding:0 16px;border-radius:999px;border:0;background:var(--run);color:#06231a;font-weight:600;font-size:14px;box-shadow:var(--shadow);white-space:nowrap}
 .runbar strong{font-weight:800}
@@ -1066,7 +1067,7 @@ window.addEventListener("storage",e=>{if(e.key===LS){try{store=normalize(JSON.pa
 
 /* ---------- runs: GPS tracking, manual entry, per-km splits ---------- */
 const R_KEY=LS+"-run";
-let run=null,watchId=null,gpsAcc=null,gpsErr=null,runTickId=null,finConfirm=false,discConfirm=false;
+let run=null,watchId=null,gpsAcc=null,gpsErr=null,runTickId=null,finConfirm=false,discConfirm=false,rstConfirm=false;
 try{const r=JSON.parse(localStorage.getItem(R_KEY)||"null");if(r&&r.ref&&r.status)run=r}catch(e){}
 function saveRun(){try{if(run)localStorage.setItem(R_KEY,JSON.stringify(run));else localStorage.removeItem(R_KEY)}catch(e){}}
 function runElapsed(){return run?run.accum+(run.status==="running"?Date.now()-run.segStart:0):0}
@@ -1132,6 +1133,7 @@ function finishRun(){
   toast(res.km>=0.1?"Run saved: "+runSummary(res):"Run saved");
   openSheet({kind:"session",sid:ref.sid,week:dateOf(ref.wk)});renderMain();
 }
+function resetRun(){if(!run)return;Object.assign(run,{accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,goalHit:false,startedAt:Date.now()});rstConfirm=false;saveRun();renderSheet();drawRun();toast("Run reset to 0:00")}
 function discardRun(){run=null;saveRun();stopWatch();syncWake();runLoop();discConfirm=false;closeSheet();toast("Run discarded")}
 
 /* live numbers: update in place, no re-render */
@@ -1175,7 +1177,10 @@ function renderRunSheet(){
   const sec=el("section","sec");sec.append(secH("Kilometres"));const sp=el("div","card splits");sp.id="rnSplits";sp.dataset.n="-1";sec.append(sp);body.append(sec);
   const dsc=el("button","link danger",discConfirm?"Tap again to discard this run":"Discard run");dsc.type="button";dsc.style.justifySelf="center";
   dsc.addEventListener("click",()=>{if(!discConfirm){discConfirm=true;renderSheet();setTimeout(()=>{discConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}discardRun()});
-  body.append(el("div","muted center",NATIVE?"You can lock your phone. Awoke keeps tracking in the background and shows a notification while the run is going.":"Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),dsc);
+  const rst=el("button","link",rstConfirm?"Tap again to reset":"Reset time & distance");rst.type="button";
+  rst.addEventListener("click",()=>{if(!rstConfirm){rstConfirm=true;renderSheet();setTimeout(()=>{rstConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}resetRun()});
+  const links=el("div","run-links");links.append(rst,dsc);
+  body.append(el("div","muted center",NATIVE?"You can lock your phone. Awoke keeps tracking in the background and shows a notification while the run is going.":"Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),links);
   const f=$("shFoot");f.hidden=false;f.innerHTML="";const row=el("div","run-btns");
   const pr=el("button","btn block "+(run.status==="running"?"":"primary"));pr.type="button";pr.append(document.createTextNode(run.status==="running"?"Pause":"Resume"));
   pr.addEventListener("click",()=>{run.status==="running"?pauseRun():resumeRun()});
