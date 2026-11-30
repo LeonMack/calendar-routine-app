@@ -1,9 +1,10 @@
 // Offline cache for Training Week. Bump VERSION whenever you change any app file,
 // so phones pick up the new version on their next start.
-const VERSION = "training-week-v3";
+const VERSION = "training-week-v4";
 const APP_FILES = [
   "./",
   "./index.html",
+  "./data.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
