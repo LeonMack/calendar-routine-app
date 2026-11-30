@@ -221,6 +221,10 @@ textarea{width:100%;min-height:90px;resize:vertical;background:var(--surface-2);
 .restbar.ready .rb-time{color:var(--run)}
 .rb-target{grid-area:target;border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);background:transparent;color:var(--bg);border-radius:999px;padding:6px 10px;font:500 12px/1 var(--f-mono)}
 .rb-stop{grid-area:stop}
+.rb-btns{grid-area:stop;display:flex;gap:6px;align-items:center}
+.rb-reset{border:1px solid color-mix(in srgb,var(--bg) 35%,transparent);background:transparent;color:var(--bg);border-radius:999px;padding:7px 12px;font-weight:600;font-size:14px}
+.setrow input.rs{width:58px}
+.setrow input.rs.bad{border-color:var(--combat)}
 .restbar .btn.primary{background:var(--bg);color:var(--fg);border-color:var(--bg)}
 .setrow .tmr{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:7px;padding:5px 8px;font:500 12px/1 var(--f-mono)}
 .setrow .tmr svg{width:14px;height:14px}
@@ -866,9 +870,17 @@ function renderDrawer(){
         tb.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5V9l1.6 1.2M6.5 1.8h3"/></svg>';
         const running=rest&&rest.ref&&rest.ref.sid===s.id&&rest.ref.k===k&&rest.ref.j===j;
         if(running)tb.classList.add("on");
-        tb.append(document.createTextNode(running?"Resting":(st.rest?mmss(st.rest):"Rest")));
+        tb.append(document.createTextNode(running?"Stop":"Rest"));
         tb.addEventListener("click",()=>{if(running){stopRest();return}upd();startRest(it.n+" · set "+(j+1),{wk,plan:view.plan,sid:s.id,k,j});renderDrawer()});
-        sr.append(w,u,el("span","times","×"),r,tb,x);
+        const rs=el("input","rs");rs.id="rs-"+s.id+"-"+k+"-"+j;rs.inputMode="text";rs.placeholder="m:ss";rs.value=typeof st.rest==="number"?mmss(st.rest):"";
+        rs.setAttribute("aria-label","Set "+(j+1)+" rest time, minutes:seconds");rs.title="Rest after this set (m:ss). Type it in or use the timer.";
+        if(running)rs.disabled=true;
+        rs.addEventListener("change",()=>{
+          const v=parseRest(rs.value);if(Number.isNaN(v)){rs.classList.add("bad");toast("Type the rest like 3:15, or 3 for 3 minutes");return}
+          rs.classList.remove("bad");const e=logEntry(wk,s,k,it.n,dateKey);const t=e.sets[j];if(!t)return;
+          if(v==null)delete t.rest;else t.rest=v;rs.value=v==null?"":mmss(v);save();
+        });
+        sr.append(w,u,el("span","times","×"),r,tb,rs,x);
         lg.append(sr);
       });
       const add=el("button","addset",sets.length?"+ Set":"+ Log sets");add.type="button";
@@ -1131,7 +1143,7 @@ const rb=el("div","restbar");rb.id="restbar";rb.hidden=true;rb.setAttribute("rol
 rb.innerHTML='<div class="rb-main"><span class="rb-label" id="rbLabel"></span><span class="rb-time" id="rbTime">0:00</span></div>'+
   '<div class="rb-track"><b id="rbFill"></b></div>'+
   '<button type="button" class="rb-target" id="rbTarget" aria-label="Change rest target"></button>'+
-  '<button type="button" class="btn primary rb-stop" id="rbStop">Stop</button>';
+  '<div class="rb-btns"><button type="button" class="rb-reset" id="rbReset">Reset</button><button type="button" class="btn primary rb-stop" id="rbStop">Stop</button></div>';
 document.body.append(rb);
 
 function beep(){
@@ -1173,6 +1185,11 @@ function stopRest(silent){
   if(!silent)toast("Rest "+mmss(sec)+(ref?" saved":""));
 }
 $("rbStop").addEventListener("click",()=>stopRest());
+$("rbReset").addEventListener("click",()=>{if(!rest)return;rest.start=Date.now();rest.alerted=false;saveRest();drawRest()});
+// "3:12" = 3 min 12 s, "3" = 3 min, "90" = 90 s
+function parseRest(v){v=String(v||"").trim().replace(",",".");if(!v)return null;
+  const m=/^(\d{1,2}):(\d{1,2})$/.exec(v);if(m)return (+m[1])*60+(+m[2]);
+  if(/^\d+(\.\d+)?$/.test(v)){const n=+v;return Math.round(n<=15?n*60:n)}return NaN}
 $("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&rest){keepAwake(true);drawRest()}});
 runTick();
