@@ -369,6 +369,11 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .split.part .k,.split.live .k{color:var(--muted)}
 .run-result{padding:14px;display:grid;gap:12px}
 .run-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.goal{gap:10px}
+.goal label{font-size:14px;font-weight:600}
+.goal-hit{font-size:14px;font-weight:700;color:var(--run)}
+.goalbar{display:grid;gap:6px;justify-items:center}
+.goalbar .track{width:100%;height:10px;border-radius:5px}
 .pace-preview{font-size:15px;font-weight:700}
 .link.danger{color:var(--combat)}
 .center{text-align:center}
@@ -379,6 +384,7 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 @keyframes blink{50%{opacity:.25}}
 body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 
+.danger-text{color:var(--combat)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -399,6 +405,8 @@ body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 </section>
 
 <script src="data.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
 <script>
 (function(){
 const D=TW_DATA, TT=D.TIMETABLE, SK=D.SKILLS, FAM=D.FAMILIES;
@@ -506,7 +514,7 @@ function cycleWeek(w){const diff=Math.round((w-CYCLE_START)/(7*864e5));return di
 /* ---------- state (same data as the main app) ---------- */
 function normalize(s){
   const sd=D.skillDefaults,sk=s.skills||{};
-  return{weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null},
+  return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null},
     skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]}}
 }
 let store=normalize({});
@@ -515,7 +523,7 @@ let view={tab:"today",plan:"new",week:monday(new Date())};
 try{const p=localStorage.getItem(LS+"-plan");if(p==="new"||p==="current")view.plan=p}catch(e){}
 try{const t=localStorage.getItem(LS+"-tab2");if(["today","week","skills","progress"].indexOf(t)>=0)view.tab=t}catch(e){}
 let saveFailed=false;
-function save(){try{localStorage.setItem(LS,JSON.stringify(store));saveFailed=false}catch(e){if(!saveFailed)toast("Couldn't save on this device. Private browsing may be on.");saveFailed=true}}
+function save(){store.updatedAt=Date.now();try{localStorage.setItem(LS,JSON.stringify(store));saveFailed=false;queuePush()}catch(e){if(!saveFailed)toast("Couldn't save on this device. Private browsing may be on.");saveFailed=true}}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 let toastTimer=null;
 function toast(msg){let t=$("toast");if(!t){t=el("div","toast");t.id="toast";t.setAttribute("role","status");document.body.append(t)}t.textContent=msg;t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.hidden=true},2800)}
@@ -570,6 +578,7 @@ function subline(s,i,d,wk){
   else if(s.type==="lift")bits.push(exCount(s)+" exercises · "+fmtMin(s.dur));
   else if(s.type==="rest")bits.push("Recover");
   else if(s.type==="run"&&i.run)bits.push(runSummary(i.run));
+  else if(s.type==="run"&&i.goal)bits.push("Goal "+i.goal+" km");
   else{if(s.time)bits.push(s.time);if(s.dur)bits.push(fmtMin(s.dur))}
   return bits.join(" · ");
 }
@@ -954,13 +963,83 @@ function renderSettings(){
     ROT.forEach(k=>{const o=el("option",null,ROT_LABEL[k]);o.value=k;if(rotAt(t)===k)o.selected=true;sel.append(o)});
     sel.addEventListener("change",()=>{store.rot.anchor=keyOf(addDays(t,-ROT.indexOf(sel.value)));save();renderMain();toast("Rotation updated")});f.append(l,sel);body.append(f)}
   const f2=el("div","field");const l2=el("label",null,"Rest timer target");l2.htmlFor="restTgt";const s2=el("select");s2.id="restTgt";TARGETS.forEach(v=>{const o=el("option",null,mmss(v));o.value=String(v);if(v===restTarget)o.selected=true;s2.append(o)});
-  s2.addEventListener("change",()=>{restTarget=+s2.value;try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}drawRest()});f2.append(l2,s2);body.append(f2);
+  s2.addEventListener("change",()=>{restTarget=+s2.value;try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}drawRest();scheduleRestNotif()});f2.append(l2,s2);body.append(f2);
+  body.append(accountSection());
   const s3=el("section","sec");s3.append(secH("Backup"));s3.append(el("div","muted","Your data is saved on this device only. Save a backup file now and then."));
   const r=el("div","opt-row");const ex=el("button","btn");ex.type="button";ex.append(ic("download","sm"),document.createTextNode("Save backup"));
   ex.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot,skills:store.skills},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Backup saved to your downloads")});
   const lab=el("label","btn");lab.htmlFor="importFile";lab.append(ic("upload","sm"),document.createTextNode("Restore"));const inp=el("input");inp.type="file";inp.id="importFile";inp.accept="application/json,.json";inp.hidden=true;
   inp.addEventListener("change",()=>{const file=inp.files&&inp.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(String(rd.result));if(!d||!d.weeks)throw 0;store=normalize(d);save();renderMain();closeSheet();toast("Backup restored")}catch(e){toast("That file isn't a training backup.")}};rd.readAsText(file)});
   r.append(ex,lab,inp);s3.append(r);body.append(s3);
+}
+
+/* ---------- native app bridge (Android via Capacitor); the website skips all of this ---------- */
+const CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const _plug={};
+function plug(name){if(!NATIVE)return null;if(!_plug[name]){try{_plug[name]=CAP.registerPlugin?CAP.registerPlugin(name):(CAP.Plugins&&CAP.Plugins[name])}catch(e){_plug[name]=CAP.Plugins&&CAP.Plugins[name]}}return _plug[name]||null}
+let notifAsked=false;
+async function askNotifications(){if(!NATIVE||notifAsked)return;notifAsked=true;try{const LN=plug("LocalNotifications");const st=await LN.checkPermissions();if(st.display!=="granted")await LN.requestPermissions()}catch(e){}}
+function nativeVibrate(){if(!NATIVE)return false;try{plug("Haptics").vibrate({duration:450});return true}catch(e){return false}}
+async function nativeAwake(on){if(!NATIVE)return false;try{const K=plug("KeepAwake");on?await K.keepAwake():await K.allowSleep()}catch(e){}return true}
+const REST_NOTIF=4101;
+async function scheduleRestNotif(){if(!NATIVE)return;try{const LN=plug("LocalNotifications");await LN.cancel({notifications:[{id:REST_NOTIF}]});
+  if(!rest)return;const at=new Date(rest.start+restTarget*1000);if(at<=new Date())return;
+  await LN.schedule({notifications:[{id:REST_NOTIF,title:"Rest done · "+mmss(restTarget),body:rest.label+": time for your next set",schedule:{at,allowWhileIdle:true}}]})}catch(e){}}
+
+/* ---------- account & cloud sync (Supabase) ---------- */
+// One row per person in the table awoke_state: the whole saved data as JSON. The newest copy wins.
+const CFG=window.AWOKE_CONFIG||{};
+const SYNC_ON=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey&&window.supabase&&window.supabase.createClient);
+const sb=SYNC_ON?window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+let sbUser=null,syncState="off",lastSync=null,pushTimer=null,pulling=false;
+function setSync(s){syncState=s;if(sheet.kind==="settings")renderSettings()}
+async function pullState(){
+  if(!sb||!sbUser||pulling)return;pulling=true;setSync("syncing");
+  try{
+    const {data,error}=await sb.from("awoke_state").select("data,updated_at").eq("user_id",sbUser.id).maybeSingle();
+    if(error)throw error;
+    const remote=data&&data.data,rT=remote&&remote.updatedAt||0,lT=store.updatedAt||0;
+    if(remote&&rT>lT){store=normalize(remote);try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}refresh()}
+    else if(!remote||lT>rT){await pushNow()}
+    lastSync=Date.now();setSync("ok");
+  }catch(e){setSync("error")}
+  pulling=false;
+}
+async function pushNow(){
+  if(!sb||!sbUser)return;clearTimeout(pushTimer);pushTimer=null;
+  try{const {error}=await sb.from("awoke_state").upsert({user_id:sbUser.id,data:store,updated_at:new Date().toISOString()});if(error)throw error;lastSync=Date.now();setSync("ok")}
+  catch(e){setSync("error")}
+}
+function queuePush(){if(!sb||!sbUser)return;clearTimeout(pushTimer);pushTimer=setTimeout(pushNow,1500)}
+if(sb){
+  sb.auth.getSession().then(({data})=>{sbUser=data.session&&data.session.user||null;if(sbUser)pullState();else setSync("signedout")});
+  sb.auth.onAuthStateChange((ev,session)=>{const was=sbUser&&sbUser.id;sbUser=session&&session.user||null;if(sbUser&&sbUser.id!==was)pullState();if(!sbUser)setSync("signedout")});
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&sbUser)pullState()});
+  window.addEventListener("online",()=>{if(sbUser)pullState()});
+}
+function accountSection(){
+  const sec=el("section","sec");sec.append(secH("Account & sync"));
+  if(!SYNC_ON){sec.append(el("div","muted","Sync isn't set up yet. Your data is saved on this device only."));return sec}
+  const card=el("div","card panel");
+  if(sbUser){
+    const txt={ok:"Synced"+(lastSync?" · "+new Date(lastSync).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):""),syncing:"Syncing…",error:"Couldn't sync. Check your internet and try again."}[syncState]||"";
+    card.append(el("div",null,"Signed in as "+(sbUser.email||"you")),el("div","muted"+(syncState==="error"?" danger-text":""),txt));
+    const r=el("div","opt-row");const sn=el("button","btn primary","Sync now");sn.type="button";sn.addEventListener("click",()=>pullState());
+    const so=el("button","btn","Sign out");so.type="button";so.addEventListener("click",async()=>{await sb.auth.signOut();sbUser=null;setSync("signedout");toast("Signed out. Your data stays on this device.")});
+    r.append(sn,so);card.append(r);
+  }else{
+    card.append(el("div","muted","Sign in to keep the app and the website in sync. Use the same account on every device."));
+    const f1=el("div","field");const l1=el("label",null,"Email");l1.htmlFor="acEmail";const em=el("input","inp");em.id="acEmail";em.type="email";em.autocomplete="email";em.inputMode="email";f1.append(l1,em);
+    const f2=el("div","field");const l2=el("label",null,"Password");l2.htmlFor="acPw";const pw=el("input","inp");pw.id="acPw";pw.type="password";pw.autocomplete="current-password";f2.append(l2,pw);
+    const msg=el("div","muted");
+    const r=el("div","opt-row");const si=el("button","btn primary","Sign in");si.type="button";const su=el("button","btn","Create account");su.type="button";
+    si.addEventListener("click",async()=>{msg.textContent="Signing in…";const {error}=await sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value});msg.textContent=error?("Couldn't sign in: "+error.message):"";if(!error)toast("Signed in")});
+    su.addEventListener("click",async()=>{if(pw.value.length<8){msg.textContent="Use a password with at least 8 characters.";return}msg.textContent="Creating account…";
+      const {data,error}=await sb.auth.signUp({email:em.value.trim(),password:pw.value,options:{emailRedirectTo:CFG.siteUrl||location.href}});
+      msg.textContent=error?("Couldn't create the account: "+error.message):(data.session?"":"Check your email to confirm the account, then sign in.");if(!error&&data.session)toast("Account created")});
+    r.append(si,su);card.append(f1,f2,r,msg);
+  }
+  sec.append(card);return sec;
 }
 
 /* ---------- rest timer ---------- */
@@ -974,15 +1053,15 @@ document.body.append(rb);
 function beep(){try{if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.25,audioCtx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.5);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.55)}catch(e){}}
 function saveRest(){try{if(rest)localStorage.setItem(LS+"-timer",JSON.stringify(rest));else localStorage.removeItem(LS+"-timer")}catch(e){}}
 function drawRest(){if(!rest){rb.hidden=true;return}rb.hidden=false;const sec=(Date.now()-rest.start)/1000;$("rbLabel").textContent=rest.label;$("rbTime").textContent=mmss(sec);$("rbFill").style.width=Math.min(100,sec/restTarget*100)+"%";$("rbTarget").textContent=mmss(restTarget);
-  const ready=sec>=restTarget;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}
-async function keepAwake(on){try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
+  const ready=sec>=restTarget;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}}
+async function keepAwake(on){if(NATIVE){nativeAwake(on);return}try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
 function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(!!run);drawRest()}
-function startRest(label,ref){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false};saveRest();runTick()}
-function stopRest(silent){if(!rest)return;const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();
+function startRest(label,ref){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false};saveRest();runTick();askNotifications().then(scheduleRestNotif)}
+function stopRest(silent){if(!rest)return;const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();scheduleRestNotif();
   if(ref){const x=inst(ref.wk,ref.plan,ref.sid),e=x.log&&x.log[ref.k],t=e&&e.sets[ref.j];if(t){t.rest=sec;save();if(sheet.kind==="session")renderSheet()}}if(!silent)toast("Rest "+mmss(sec)+(ref?" saved":""))}
 $("rbStop").addEventListener("click",()=>stopRest());
-$("rbReset").addEventListener("click",()=>{if(!rest)return;rest.start=Date.now();rest.alerted=false;saveRest();drawRest()});
-$("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest()});
+$("rbReset").addEventListener("click",()=>{if(!rest)return;rest.start=Date.now();rest.alerted=false;saveRest();drawRest();scheduleRestNotif()});
+$("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest();scheduleRestNotif()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(rest){keepAwake(true);drawRest()}renderMain()}});
 window.addEventListener("storage",e=>{if(e.key===LS){try{store=normalize(JSON.parse(e.newValue||"{}"))}catch(x){}refresh()}});
 
@@ -1014,21 +1093,31 @@ function onPos(pos){
     const target=(run.splits.length+1)*1000,f=(target-prev)/d,eAt=L.e+f*(p.e-L.e);
     run.splits.push(Math.round((eAt-run.splitE)/1000));run.splitE=eAt;
   }
+  if(run.goal&&!run.goalHit&&run.dist>=run.goal*1000){run.goalHit=true;toast("Goal reached: "+run.goal+" km");try{beep()}catch(x){}if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate([300,120,300,120,300])}catch(x){}}}
   run.recent.push({d:run.dist,e:p.e});run.recent=run.recent.filter(x=>p.e-x.e<=30000);
   run.last=p;saveRun();drawRun();
 }
 function startWatch(){
   if(watchId!=null)return true;
+  const BG=NATIVE&&plug("BackgroundGeolocation");
+  if(BG){ // native app: keeps tracking with the screen locked, with a notification
+    watchId="pending";
+    askNotifications().then(()=>BG.addWatcher({backgroundTitle:"Awoke · run in progress",backgroundMessage:"Tracking distance and pace",requestPermissions:true,stale:false,distanceFilter:2},(loc,err)=>{
+      if(err){gpsErr=err.code==="NOT_AUTHORIZED"?"denied":"weak";drawRun();if(err.code==="NOT_AUTHORIZED")toast("Location is off for Awoke. Allow it in the phone's app settings.");return}
+      if(loc)onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy},timestamp:loc.time||Date.now()})
+    })).then(id=>{if(watchId==="pending")watchId=id;else if(id)BG.removeWatcher({id})}).catch(()=>{watchId=null;gpsErr="none";drawRun()});
+    return true;
+  }
   if(!navigator.geolocation){gpsErr="none";return false}
   watchId=navigator.geolocation.watchPosition(onPos,err=>{gpsErr=err.code===1?"denied":"weak";drawRun();if(err.code===1)toast("Location is blocked. Allow it for this site in your browser settings.")},{enableHighAccuracy:true,maximumAge:0,timeout:20000});
   return true;
 }
-function stopWatch(){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;gpsAcc=null}
+function stopWatch(){if(NATIVE){if(watchId&&watchId!=="pending"){try{plug("BackgroundGeolocation").removeWatcher({id:watchId})}catch(e){}}}else if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;gpsAcc=null}
 function syncWake(){keepAwake(!!rest||!!run)}
 function runLoop(){clearInterval(runTickId);if(run){runTickId=setInterval(drawRun,500)}drawRun();document.body.classList.toggle("has-run",!!run)}
-function startRun(ref,label){
+function startRun(ref,label,goal){
   if(run){toast("A run is already going");return}
-  run={ref,label,status:"running",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,startedAt:Date.now()};
+  run={ref,label,goal:goal||null,goalHit:false,status:"running",accum:0,segStart:Date.now(),dist:0,splits:[],splitE:0,recent:[],last:null,startedAt:Date.now()};
   saveRun();if(!startWatch())toast("This device can't share its location, so GPS tracking won't work here.");
   syncWake();runLoop();openSheet({kind:"run"});
 }
@@ -1037,7 +1126,7 @@ function resumeRun(){if(!run||run.status!=="paused")return;run.segStart=Date.now
 function finishRun(){
   if(!run)return;if(run.status==="running")run.accum+=Date.now()-run.segStart;
   const sec=Math.round(run.accum/1000),ref=run.ref,rem=run.dist-run.splits.length*1000;
-  const res={km:+(run.dist/1000).toFixed(3),sec,splits:run.splits.slice(),gps:true,d:ref.dateKey};
+  const res={km:+(run.dist/1000).toFixed(3),goal:run.goal||undefined,sec,splits:run.splits.slice(),gps:true,d:ref.dateKey};
   if(rem>=50)res.part={m:Math.round(rem),sec:Math.round((run.accum-run.splitE)/1000)};
   const x=inst(ref.wk,ref.plan,ref.sid,true);x.run=res;if(res.km>=0.1)x.done=true;save();
   run=null;saveRun();stopWatch();syncWake();runLoop();finConfirm=false;
@@ -1055,7 +1144,8 @@ function drawRun(){
   if(bar){bar.hidden=sheet.kind==="run";$("rbKm").textContent=fmtKm(km)+" km";$("rbDur").textContent=fmtDur(sec);$("rbState").textContent=run.status==="paused"?"Paused":"Running"}
   if(sheet.kind!=="run")return;
   const set=(id,v)=>{const e=$(id);if(e)e.textContent=v};
-  set("rnKm",fmtKm(km));set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":fmtPace(cur));
+  set("rnKm",fmtKm(km));
+  if(run.goal){const f=$("rnGoalFill");if(f)f.style.width=Math.min(100,km/run.goal*100)+"%";set("rnGoalLeft",km>=run.goal?"Goal reached":fmtKm(run.goal-km)+" km to go")}set("rnTime",fmtDur(sec));set("rnAvg",fmtPace(avg));set("rnCur",run.status==="paused"?"Paused":fmtPace(cur));
   const g=$("rnGps");if(g){let t,cl;
     if(gpsErr==="denied"){t="Location blocked";cl="bad"}else if(gpsErr==="none"){t="No GPS on this device";cl="bad"}
     else if(gpsAcc==null){t="Searching for GPS…";cl="wait"}else if(gpsAcc>35){t="Weak GPS ±"+Math.round(gpsAcc)+" m";cl="wait"}else{t="GPS ±"+Math.round(gpsAcc)+" m";cl="ok"}
@@ -1078,14 +1168,15 @@ function renderRunSheet(){
   sheetEl.className="sheet open t-run";sheetHead(run.label||"Run");
   const body=$("shBody");body.innerHTML="";
   const g=el("span","gps wait","Searching for GPS…");g.id="rnGps";
-  const big=el("div","run-big");const kmv=el("span","v","0.00");kmv.id="rnKm";big.append(g,kmv,el("span","u","kilometres"));body.append(big);
+  const big=el("div","run-big");const kmv=el("span","v","0.00");kmv.id="rnKm";big.append(g,kmv,el("span","u",run.goal?"of "+run.goal+" km goal":"kilometres"));body.append(big);
+  if(run.goal){const gb=el("div","goalbar t-run");const tr=el("div","track");const b=el("b");b.id="rnGoalFill";tr.append(b);const lt=el("span","muted");lt.id="rnGoalLeft";gb.append(tr,lt);body.append(gb)}
   const grid=el("div","run-grid");
   [["rnTime","Time"],["rnAvg","Avg pace /km"],["rnCur","Current /km"]].forEach(([id,l])=>{const c=el("div","card run-stat");const v=el("span","v","–");v.id=id;c.append(v,el("span","l",l));grid.append(c)});
   body.append(grid);
   const sec=el("section","sec");sec.append(secH("Kilometres"));const sp=el("div","card splits");sp.id="rnSplits";sp.dataset.n="-1";sec.append(sp);body.append(sec);
   const dsc=el("button","link danger",discConfirm?"Tap again to discard this run":"Discard run");dsc.type="button";dsc.style.justifySelf="center";
   dsc.addEventListener("click",()=>{if(!discConfirm){discConfirm=true;renderSheet();setTimeout(()=>{discConfirm=false;if(sheet.kind==="run")renderSheet()},4000);return}discardRun()});
-  body.append(el("div","muted center","Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),dsc);
+  body.append(el("div","muted center",NATIVE?"You can lock your phone. Awoke keeps tracking in the background and shows a notification while the run is going.":"Keep Awoke open with the screen on while you run. Phones pause location for web apps when the screen locks."),dsc);
   const f=$("shFoot");f.hidden=false;f.innerHTML="";const row=el("div","run-btns");
   const pr=el("button","btn block "+(run.status==="running"?"":"primary"));pr.type="button";pr.append(document.createTextNode(run.status==="running"?"Pause":"Resume"));
   pr.addEventListener("click",()=>{run.status==="running"?pauseRun():resumeRun()});
@@ -1099,6 +1190,16 @@ function renderRunSheet(){
 function runSection(c,s0,i,dateKey){
   const sec=el("section","sec");sec.append(secH("Run"));
   const r=i.run;
+  // goal distance
+  const gc=el("div","card panel goal");const gl=el("label",null,"Goal distance");gl.htmlFor="goalKm";
+  const gr=el("div","opt-row");const gi=el("input","inp");gi.id="goalKm";gi.inputMode="decimal";gi.placeholder="km";gi.style.width="90px";gi.value=i.goal?String(i.goal):"";
+  const setGoal=v=>{const x=inst(c.wk,c.plan,s0.id,true);if(v>0)x.goal=+v.toFixed(2);else delete x.goal;if(run&&run.ref&&run.ref.sid===s0.id&&run.ref.wk===c.wk){run.goal=x.goal||null;run.goalHit=false;saveRun()}save();refresh()};
+  gi.addEventListener("change",()=>{const v=parseFloat(gi.value.replace(",","."));setGoal(v>0?v:0)});
+  gr.append(gi,el("span","muted","km"));
+  [5,8,10,21.1].forEach(k=>{const b=el("button","pill"+(i.goal===k?" ink":""),k===21.1?"Half":k+" km");b.type="button";b.style.border="0";b.style.cursor="pointer";b.addEventListener("click",()=>setGoal(i.goal===k?0:k));gr.append(b)});
+  gc.append(gl,gr);
+  if(r&&i.goal)gc.append(el("div",r.km>=i.goal-0.005?"goal-hit":"muted",r.km>=i.goal-0.005?"Goal reached: "+fmtKm(r.km)+" of "+i.goal+" km":fmtKm(r.km)+" of "+i.goal+" km ("+Math.round(r.km/i.goal*100)+"%)"));
+  sec.append(gc);
   if(r&&!sheet.manual){
     const card=el("div","card run-result");
     const g=el("div","run-grid");[[fmtKm(r.km),"km"],[fmtDur(r.sec),"time"],[fmtPace(r.sec/r.km),"avg /km"]].forEach(([v,l])=>{const x=el("div","run-stat flat");x.append(el("span","v",v),el("span","l",l));g.append(x)});
@@ -1128,7 +1229,7 @@ function runSection(c,s0,i,dateKey){
     const row=el("div","opt-row");
     if(active){const b=el("button","btn primary");b.type="button";b.append(ic("run","sm"),document.createTextNode("Open the running tracker"));b.addEventListener("click",()=>openSheet({kind:"run"}));row.append(b)}
     else{const b=el("button","btn primary");b.type="button";b.append(ic("run","sm"),document.createTextNode("Start GPS run"));
-      b.addEventListener("click",()=>{if(run){toast("Finish your other run first");openSheet({kind:"run"});return}startRun({wk:c.wk,plan:c.plan,sid:s0.id,dateKey},shown(s0,i).title)});
+      b.addEventListener("click",()=>{if(run){toast("Finish your other run first");openSheet({kind:"run"});return}startRun({wk:c.wk,plan:c.plan,sid:s0.id,dateKey},shown(s0,i).title,i.goal)});
       const m=el("button","btn","Enter manually");m.type="button";m.addEventListener("click",()=>{sheet.manual=true;renderSheet()});row.append(b,m)}
     card.append(row,el("div","muted","GPS tracks distance, pace and every kilometre while Awoke stays open. Or type in your distance and time afterwards."));
     sec.append(card);
@@ -1147,7 +1248,7 @@ if(run){if(run.status==="running")startWatch();syncWake();}
 runLoop();
 
 renderMain();runTick();
-if("serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+if(!NATIVE&&"serviceWorker" in navigator&&location.protocol!=="file:"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
 })();
 </script>
 </body>

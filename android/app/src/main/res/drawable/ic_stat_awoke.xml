@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Awoke notification icon: open "A" peak with the rising sun, white on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="11"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M24,84L50,38L76,84"/>
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M50,10a9,9 0 1,1 -0.01,0z"/>
+</vector>
