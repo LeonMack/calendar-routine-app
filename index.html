@@ -193,6 +193,7 @@ select{background:var(--surface-2);border:1px solid var(--line);border-radius:8p
 .hist .hd{display:inline-block;min-width:54px;color:var(--muted)}
 .ex .en{font-weight:600;font-size:15px;line-height:1.3}
 .ex .et{font:500 13px/1.3 var(--f-mono);white-space:nowrap;text-align:right}
+.ex .et.logged{color:var(--c);font-weight:600}
 .ex .el{grid-column:2/-1;font:400 12px/1.35 var(--f-mono);color:var(--muted)}
 .ex .el.new{color:var(--run)}
 .ex.ticked .en{text-decoration:line-through;color:var(--muted)}
@@ -510,6 +511,12 @@ function sessionsFor(planKey,week){
   return out;
 }
 /* ---------- set log ---------- */
+// the set count in an exercise's header follows the sets you logged: "2 × 6–10" with 3 logged → "3 × 6–10"
+function setsLabel(t,n){
+  if(!n)return t;
+  const m=/^\s*\d+(?:[–-]\d+)?\s*×\s*(.+)$/.exec(t);if(m)return n+" × "+m[1];
+  return n+(n===1?" set":" sets");
+}
 const UNITS=["kg","N.w","H.k","H.k.k","v.k","Band"];
 let logTimer=null;
 function dateOf(k){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(k);return m?new Date(+m[1],m[2]-1,+m[3]):new Date()}
@@ -839,7 +846,10 @@ function renderDrawer(){
         save();render();renderDrawer();
       });
       const nm=el("label","en",it.n);nm.htmlFor=cb.id;
-      row.append(cb,nm,el("span","et",it.t||""));
+      const nLogged=((i.log&&i.log[k]&&i.log[k].sets)||[]).length;
+      const et=el("span","et"+(nLogged?" logged":""),setsLabel(it.t||"",nLogged));
+      if(nLogged&&it.t)et.title="Planned: "+it.t;
+      row.append(cb,nm,et);
 
       // last time: from your own log if there is one, otherwise the numbers from before the app
       const hist=historyOf(it.n,dateKey);
