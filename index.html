@@ -261,7 +261,13 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .blk.done .blk-body{border-style:solid;border-color:color-mix(in srgb,var(--c,var(--ink)) 45%,transparent)}
 @media (max-width:420px){.blk-body{padding:10px}}
 .exc-top{display:flex;align-items:center;gap:12px}
-.exc-top .nm{flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.exc-top .nm{min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.exc-tog{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;font:inherit;color:var(--fg)}
+.exc-tx{flex:1;min-width:0;display:grid;gap:1px}
+.exc-sum{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exc-tog .chev{color:var(--muted);transition:transform .15s;flex:none}
+.exc:not(.shut) .exc-tog .chev{transform:rotate(90deg)}
+.exc.shut{padding-top:12px;padding-bottom:12px}
 .exc.ticked .nm{color:var(--muted)}
 .exc .last{font-size:13px;color:var(--muted);margin-left:44px}
 .exc .last b{color:var(--fg);font-weight:600}
@@ -283,7 +289,7 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .set.situp{grid-template-columns:minmax(0,1fr)}
 .set.situp .rest{grid-column:1/-1}
 .parts{display:grid;gap:6px}
-.part{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;gap:6px;align-items:center}
+.part{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,.9fr) 32px;gap:6px;align-items:center}
 .sit-hint{font-size:13px}
 .sit-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .sit-add .chip{display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 11px;border-radius:999px;border:1.5px dashed color-mix(in srgb,var(--c) 55%,var(--line));background:var(--surface);color:var(--c);font-size:13px;font-weight:600}
@@ -481,7 +487,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=25;
+const BUILD=26;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -657,7 +663,8 @@ const isTime=u=>u==="Time";
 function fmtTime(r){r=String(r||"").trim();if(!r)return "–";return /^\d+(\.\d+)?$/.test(r)?mmss(Math.round(+r)):r}
 const SIT=["H.k.k","H.k","v.k"],SIT_U="Sit-ups",isSitEx=n=>/sit-?\s?ups?\b/i.test(n||"");
 function hasSet(x){return !!(x&&(x.w||x.r||(Array.isArray(x.parts)&&x.parts.some(p=>p.r))))}
-function fmtSet(x){if(Array.isArray(x.parts)){const p=x.parts.filter(q=>q.r);return p.length?p.map(q=>q.r+" "+q.v).join(" + "):"–"}const w=x.w?String(x.w):"",u=x.u||"kg";if(isTime(u))return (w?w+" kg · ":"")+fmtTime(x.r);const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
+function fmtSet(x){if(Array.isArray(x.parts)){const p=x.parts.filter(q=>q.r);if(!p.length)return "–";const ws=[...new Set(p.map(q=>q.w||""))];
+  if(ws.length===1)return (ws[0]?ws[0]+" kg · ":"")+p.map(q=>(q.r||"–")+" "+q.v).join(" + ");return p.map(q=>(q.r||"–")+" "+q.v+(q.w?" ("+q.w+" kg)":"")).join(" + ")}const w=x.w?String(x.w):"",u=x.u||"kg";if(isTime(u))return (w?w+" kg · ":"")+fmtTime(x.r);const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
 function fmtSets(sets){return sets.filter(hasSet).map(fmtSet).join(" · ")}
 function setsLabel(t,n){const word=x=>x+(String(x)==="1"?" set":" sets");if(n)return word(n);
   const m=/^\s*(\d+(?:[–-]\d+)?)\s*(?:×|sets?\b|holds?\b|tries\b|try\b|drop sets?\b|laps?\b)/.exec(t||"");return m?word(m[1]):(t||"")}
@@ -884,7 +891,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(view.t
 
 /* ---------- sheet ---------- */
 const sheet={kind:null},sheetEl=$("sheet"),scrim=$("scrim");let lastFocus=null,noteTimer=null,logTimer=null,lvConfirm=null;
-function openSheet(o){Object.keys(sheet).forEach(k=>delete sheet[k]);Object.assign(sheet,o);lastFocus=document.activeElement;renderSheet();scrim.hidden=false;requestAnimationFrame(()=>{scrim.classList.add("show");sheetEl.classList.add("open")});sheetEl.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";setTimeout(()=>{const c=$("shClose");if(c)c.focus()},60)}
+function openSheet(o){if(o&&o.kind==="session"){blockOpen.clear();cardOpen.clear();setOpen.clear()}Object.keys(sheet).forEach(k=>delete sheet[k]);Object.assign(sheet,o);lastFocus=document.activeElement;renderSheet();scrim.hidden=false;requestAnimationFrame(()=>{scrim.classList.add("show");sheetEl.classList.add("open")});sheetEl.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";setTimeout(()=>{const c=$("shClose");if(c)c.focus()},60)}
 function closeSheet(){if(!sheet.kind)return;sheet.kind=null;sheetEl.classList.remove("open");scrim.classList.remove("show");sheetEl.setAttribute("aria-hidden","true");document.body.style.overflow="";setTimeout(()=>{if(!sheet.kind)scrim.hidden=true},250);if(lastFocus&&lastFocus.isConnected)lastFocus.focus()}
 scrim.addEventListener("click",closeSheet);document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 function sheetHead(title){const h=$("shHead");h.innerHTML="";const b=el("button","icon-btn");b.type="button";b.id="shClose";b.setAttribute("aria-label","Close");b.append(ic("close"));b.addEventListener("click",closeSheet);h.append(b,el("span","sh-t",title||""),el("span",null,""));h.lastChild.style.width="40px"}
@@ -912,7 +919,7 @@ function renderSessionSheet(){
   (s.blocks||[]).forEach((blk,bi)=>{
     if(s.type!=="run"){
       const bk=c.wk+"|"+s0.id+"|"+bi,tot=blk.items.length,dn=blk.items.filter((it,ii)=>i.ex&&i.ex[bi+"-"+ii]).length;
-      const open=blockOpen.has(bk)?blockOpen.get(bk):dn<tot,last=bi===s.blocks.length-1;
+      const open=!!blockOpen.get(bk),last=bi===s.blocks.length-1;
       const sec=el("section","blk"+(open?" open":"")+(dn===tot?" done":"")+(last?" last":""));
       const hd=el("button","blk-head");hd.type="button";hd.setAttribute("aria-expanded",String(open));
       const nd=el("span","blk-node");if(dn===tot)nd.append(ic("check","sm"));
@@ -945,15 +952,22 @@ function renderSessionSheet(){
     b.addEventListener("click",()=>{setDone(c,s0.id,!i.done);if(!i.done)toast("Nice work")});f.append(b)}
 }
 
-const setOpen=new Map(),blockOpen=new Map();
+const setOpen=new Map(),blockOpen=new Map(),cardOpen=new Map();
 function exerciseCard(c,s,s0,i,it,k,dateKey){
   const on=!!(i.ex&&i.ex[k]);const card=el("div","card exc"+(on?" ticked":""));
   const top=el("div","exc-top");const cb=el("button","cb");cb.type="button";cb.append(ic("check"));cb.setAttribute("aria-pressed",String(on));cb.setAttribute("aria-label",(on?"Untick ":"Tick ")+it.n);
   cb.addEventListener("click",()=>{const x=inst(c.wk,c.plan,s0.id,true);x.ex=x.ex||{};if(x.ex[k])delete x.ex[k];else x.ex[k]=true;if(exCount(s)&&exDone(x)===exCount(s))x.done=true;save();refresh()});
   const sets=(i.log&&i.log[k]&&i.log[k].sets)||[];
   const pill=el("span","pill"+(sets.length?" c":""),setsLabel(it.t,sets.length));if(it.t)pill.title="Plan: "+it.t;
-  top.append(cb,el("span","nm",it.n),pill);card.append(top);
   const hist=historyOf(it.n,dateKey);
+  const ck=c.wk+"|"+s0.id+"|"+k,copen=!!cardOpen.get(ck);if(!copen)card.classList.add("shut");
+  const tg=el("button","exc-tog");tg.type="button";tg.setAttribute("aria-expanded",String(copen));
+  const tx=el("span","exc-tx");tx.append(el("span","nm",it.n));
+  if(!copen){const sm=sets.some(hasSet)?"Today: "+fmtSets(sets):hist.length?"Last: "+fmtSets(hist[0].sets):(it.l?it.l.replace(/^Last:\s*/,"Before: "):"");if(sm)tx.append(el("span","exc-sum",sm))}
+  const chv=ic("right","sm");chv.classList.add("chev");tg.append(tx,pill,chv);
+  tg.addEventListener("click",()=>{cardOpen.set(ck,!copen);renderSheet()});
+  top.append(cb,tg);card.append(top);
+  if(!copen)return card;
   if(hist.length){const l=el("div","last");l.append(el("b",null,"Last "+fmt(dateOf(hist[0].d),{day:"numeric",month:"short"})+": "),document.createTextNode(fmtSets(hist[0].sets)));card.append(l)}
   else if(it.l)card.append(el("div","last"+(it.nw?" new":""),it.l.replace(/^Last:/,"Before the app:")));
   if(sets.length){const wrap=el("div","sets");
@@ -979,14 +993,15 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
         if(!parts.length)pl.append(el("div","muted sit-hint","Add the variations you did in this set:"));
         parts.forEach((pt,pi)=>{const pr=el("div","part");
           const vs=el("select");vs.setAttribute("aria-label","Set "+(j+1)+" variation "+(pi+1));SIT.concat(SIT.indexOf(pt.v)<0?[pt.v]:[]).forEach(v=>{const o=el("option",null,v);o.value=v;if(v===pt.v)o.selected=true;vs.append(o)});
+          const pw=el("input");pw.id="pw-"+s0.id+"-"+k+"-"+j+"-"+pi;pw.inputMode="decimal";pw.placeholder="kg";pw.value=pt.w||"";pw.setAttribute("aria-label",pt.v+" weight");
           const pin=el("input");pin.id="p-"+s0.id+"-"+k+"-"+j+"-"+pi;pin.inputMode="numeric";pin.placeholder="reps";pin.value=pt.r||"";pin.setAttribute("aria-label",pt.v+" reps");
           const px=el("button","x");px.type="button";px.append(ic("close","sm"));px.setAttribute("aria-label","Remove "+pt.v);
-          const sv=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t||!t.parts||!t.parts[pi])return;t.parts[pi].v=vs.value;t.parts[pi].r=pin.value.trim();upd()};
-          vs.addEventListener("change",sv);pin.addEventListener("input",sv);
+          const sv=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t||!t.parts||!t.parts[pi])return;t.parts[pi].v=vs.value;t.parts[pi].w=pw.value.trim().replace(",",".");t.parts[pi].r=pin.value.trim();upd()};
+          vs.addEventListener("change",sv);pin.addEventListener("input",sv);pw.addEventListener("input",sv);
           px.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t||!t.parts)return;t.parts.splice(pi,1);setOpen.set(sk,true);save();refresh()});
-          pr.append(vs,pin,px);pl.append(pr)});
+          pr.append(vs,pw,pin,px);pl.append(pr)});
         const ch=el("div","sit-add");SIT.forEach(v=>{const b=el("button","chip");b.type="button";b.append(ic("plus","sm"),document.createTextNode(v));
-          b.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.u=SIT_U;t.parts=Array.isArray(t.parts)?t.parts:[];t.parts.push({v,r:""});setOpen.set(sk,true);save();refresh()});ch.append(b)});
+          b.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.u=SIT_U;t.parts=Array.isArray(t.parts)?t.parts:[];const lw=t.parts.length?t.parts[t.parts.length-1].w||"":"";t.parts.push({v,w:lw,r:""});setOpen.set(sk,true);save();refresh()});ch.append(b)});
         x.className="link rmset";x.innerHTML="";x.textContent="Remove set";ch.append(x);row.append(pl,ch)}
       else if(isTime(st.u)){row.classList.add("timed");row.append(r,u,x)}else row.append(w,u,r,x);
       // rest line
@@ -1003,7 +1018,7 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
     card.append(wrap)}
   const add=el("button","addset");add.type="button";add.append(ic("plus","sm"),document.createTextNode(sets.length?"Add set":"Log sets"));
   add.addEventListener("click",()=>{const pre=c.wk+"|"+s0.id+"|"+k+"|";[...setOpen.keys()].forEach(x=>{if(x.startsWith(pre))setOpen.delete(x)});const e=logEntry(c,s0.id,k,it.n,dateKey);const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
-    if(isSitEx(it.n)){const pv=prev&&Array.isArray(prev.parts)?prev.parts.map(q=>({v:q.v,r:""})):(prev&&SIT.indexOf(prev.u)>=0?[{v:prev.u,r:""}]:[]);e.sets.push({u:SIT_U,parts:pv,w:"",r:""})}
+    if(isSitEx(it.n)){const pv=prev&&Array.isArray(prev.parts)?prev.parts.map(q=>({v:q.v,w:q.w||"",r:""})):(prev&&SIT.indexOf(prev.u)>=0?[{v:prev.u,r:""}]:[]);e.sets.push({u:SIT_U,parts:pv,w:"",r:""})}
     else e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});save();refresh();});
   card.append(add);
   if(hist.length>1){const dt=el("details","hist");dt.append(el("summary",null,"History ("+hist.length+")"));const ol=el("ol");hist.slice(0,8).forEach(h=>{const li=el("li");li.append(el("span","hd",fmt(dateOf(h.d),{day:"2-digit",month:"short"})),document.createTextNode(fmtSets(h.sets)));ol.append(li)});dt.append(ol);card.append(dt)}
