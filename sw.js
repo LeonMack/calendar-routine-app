@@ -1,6 +1,6 @@
-// Offline cache for Training Week. Bump VERSION whenever you change any app file,
-// so phones pick up the new version on their next start.
-const VERSION = "training-week-v19";
+// Offline cache for Awoke. On every app change bump VERSION here AND const BUILD in index.html;
+// the app compares BUILD with the copy online and reloads itself when a newer one exists.
+const VERSION = "training-week-v20";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (event) => {
   // Pages: try the network first so updates arrive, fall back to the cached app offline.
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetch(new Request(req.url, { cache: "no-store", credentials: "same-origin" }))
         .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put("./index.html", copy)); return res; })
         .catch(() => caches.match("./index.html"))
     );

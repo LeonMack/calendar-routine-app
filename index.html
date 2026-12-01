@@ -420,6 +420,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
+const BUILD=20;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -965,7 +966,8 @@ function renderSkillSheet(pop){
 
 function renderSettings(){
   sheetEl.className="sheet open";sheetHead("Settings");const body=$("shBody");body.innerHTML="";
-  const ab=el("div","card about");ab.innerHTML=LOGO;const at=el("div");at.append(el("strong",null,"Awoke"),el("span","muted","Lifting, combat, skills and running in one week."));ab.append(at);body.append(ab);
+  const ab=el("div","card about");ab.innerHTML=LOGO;const at=el("div");at.append(el("strong",null,"Awoke"),el("span","muted","Lifting, combat, skills and running in one week."),el("span","muted","Version "+BUILD+(NATIVE?" · Android app":"")));ab.append(at);body.append(ab);
+  const ub=el("button","btn block");ub.type="button";ub.textContent="Check for updates";ub.addEventListener("click",()=>checkUpdate(true));body.append(ub);
   const s1=el("section","sec");s1.append(secH("Plan"));
   [["new","New plan","5 combat days, 2 full-body sessions, skills, Sunday rest"],["current","Current plan","Your 4-day rotation: legs, push, pull, core"]].forEach(([k,t,d])=>{
     const b=el("button","card choice"+(view.plan===k?" on":""));b.type="button";b.append(el("span","rd"));const tx=el("div");tx.append(el("strong",null,t),el("span",null,d));b.append(tx);
@@ -1296,6 +1298,27 @@ runLoop();
 
 renderMain();runTick();
 if("serviceWorker" in navigator&&location.protocol!=="file:"&&location.hostname!=="localhost"){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})})}
+/* Updates: compare this page's BUILD with the one online. If newer, clear the offline cache and reload,
+   so the phone never keeps running an old version. */
+let updBusy=false;
+async function checkUpdate(manual){
+  if(updBusy||location.protocol==="file:"||!navigator.onLine){if(manual)toast(navigator.onLine?"Already up to date":"You're offline");return}
+  updBusy=true;
+  try{const r=await fetch("index.html?check="+Date.now(),{cache:"no-store"});const m=/const BUILD=(\d+)/.exec(await r.text());const online=m?+m[1]:0;
+    if(online>BUILD){let tries=0;try{tries=+sessionStorage.getItem(LS+"-upd")||0}catch(e){}
+      if(tries>=2){if(manual)toast("Version "+online+" is online but didn't load. Close the app fully and open it again.");return}
+      try{sessionStorage.setItem(LS+"-upd",String(tries+1))}catch(e){}
+      toast("Updating to version "+online+"…");
+      try{if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(e){}
+      try{if(navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(g=>g.update().catch(()=>{})))}}catch(e){}
+      await Promise.all(["index.html","data.js","config.js","./"].map(u=>fetch(u,{cache:"reload"}).catch(()=>{})));
+      setTimeout(()=>location.reload(),600);return}
+    try{sessionStorage.removeItem(LS+"-upd")}catch(e){}
+    if(manual)toast("Up to date · version "+BUILD)}
+  catch(e){if(manual)toast("Couldn't check for updates")}
+  finally{updBusy=false}}
+setTimeout(()=>checkUpdate(false),1500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")checkUpdate(false)});
 })();
 </script>
 </body>
