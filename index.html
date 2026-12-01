@@ -487,7 +487,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=27;
+const BUILD=28;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -985,7 +985,6 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
       const r=el("input");r.id="r-"+s0.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder=isTime(st.u)?"m:ss":"reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+(isTime(st.u)?" time":" reps"));
       const x=el("button","x");x.type="button";x.append(ic("close","sm"));x.setAttribute("aria-label","Remove set "+(j+1));
       const upd=()=>{setOpen.set(sk,true);const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;if(isSit)t.u=SIT_U;else{t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim()}
-        const xi=inst(c.wk,c.plan,s0.id,true);if(hasSet(t)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;card.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
         save();clearTimeout(logTimer);logTimer=setTimeout(()=>refresh(true),400)};
       w.addEventListener("input",upd);r.addEventListener("input",upd);r.addEventListener("change",()=>{if(isTime(u.value)&&/^\d+$/.test(r.value.trim())){r.value=fmtHold(+r.value.trim());upd()}});u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"m:ss":"reps";if(isTime(u.value))w.value="";upd();clearTimeout(logTimer);refresh()});
       x.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){delete inst(c.wk,c.plan,s0.id).log[k]}save();refresh()});
