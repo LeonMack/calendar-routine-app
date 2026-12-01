@@ -487,7 +487,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=26;
+const BUILD=27;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -974,7 +974,7 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
     sets.forEach((st,j)=>{
       const row=el("div","set");
       const sk=c.wk+"|"+s0.id+"|"+k+"|"+j,mineT=rest&&rest.ref&&rest.ref.sid===s0.id&&rest.ref.k===k&&rest.ref.j===j&&rest.ref.wk===c.wk;
-      const open=setOpen.has(sk)?setOpen.get(sk):(j===sets.length-1||!hasSet(st)||!!mineT);
+      const open=setOpen.has(sk)?setOpen.get(sk):(!hasSet(st)||!!mineT);
       const box=el("div","set-box"+(open?" open":""));const hd=el("button","set-head");hd.type="button";hd.setAttribute("aria-expanded",String(open));
       const sum=hasSet(st)?fmtSet(st)+(typeof st.rest==="number"?" · rest "+mmss(st.rest):""):"Not logged yet";
       const chv=ic("right","sm");chv.classList.add("chev");hd.append(el("span","set-no","Set "+(j+1)),el("span","set-sum",open?"":sum),chv);
@@ -1019,7 +1019,7 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
   const add=el("button","addset");add.type="button";add.append(ic("plus","sm"),document.createTextNode(sets.length?"Add set":"Log sets"));
   add.addEventListener("click",()=>{const pre=c.wk+"|"+s0.id+"|"+k+"|";[...setOpen.keys()].forEach(x=>{if(x.startsWith(pre))setOpen.delete(x)});const e=logEntry(c,s0.id,k,it.n,dateKey);const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
     if(isSitEx(it.n)){const pv=prev&&Array.isArray(prev.parts)?prev.parts.map(q=>({v:q.v,w:q.w||"",r:""})):(prev&&SIT.indexOf(prev.u)>=0?[{v:prev.u,r:""}]:[]);e.sets.push({u:SIT_U,parts:pv,w:"",r:""})}
-    else e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});save();refresh();});
+    else e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});setOpen.set(pre+(e.sets.length-1),true);save();refresh();});
   card.append(add);
   if(hist.length>1){const dt=el("details","hist");dt.append(el("summary",null,"History ("+hist.length+")"));const ol=el("ol");hist.slice(0,8).forEach(h=>{const li=el("li");li.append(el("span","hd",fmt(dateOf(h.d),{day:"2-digit",month:"short"})),document.createTextNode(fmtSets(h.sets)));ol.append(li)});dt.append(ol);card.append(dt)}
   return card;
