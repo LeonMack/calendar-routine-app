@@ -254,8 +254,12 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .blk.done .blk-count{color:var(--c,var(--ink))}
 .blk-head .chev{color:var(--muted);transition:transform .15s}
 .blk.open .blk-head .chev{transform:rotate(90deg)}
-.blk-body{display:grid;gap:10px;padding-left:36px}
-@media (max-width:420px){.blk-body{padding-left:24px}}
+.blk{gap:0}
+.blk-body{position:relative;display:grid;gap:10px;margin:4px 0 0 12px;padding:12px;border:2px dotted color-mix(in srgb,var(--c,var(--ink)) 50%,var(--line));border-radius:0 18px 18px 18px;background:color-mix(in srgb,var(--c,var(--ink)) 3%,transparent)}
+.blk.open::after{content:"";position:absolute;left:12px;top:34px;height:18px;border-left:2px dotted color-mix(in srgb,var(--c,var(--ink)) 50%,var(--line));pointer-events:none}
+.blk.open.done::after{border-left-style:solid;border-left-color:color-mix(in srgb,var(--c,var(--ink)) 45%,transparent)}
+.blk.done .blk-body{border-style:solid;border-color:color-mix(in srgb,var(--c,var(--ink)) 45%,transparent)}
+@media (max-width:420px){.blk-body{padding:10px}}
 .exc-top{display:flex;align-items:center;gap:12px}
 .exc-top .nm{flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .exc.ticked .nm{color:var(--muted)}
@@ -477,7 +481,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=24;
+const BUILD=25;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
