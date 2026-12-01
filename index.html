@@ -227,6 +227,8 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .exc.ticked .cb{background:var(--c);border-color:var(--c);color:var(--surface)}
 .sets{display:grid;gap:8px;margin-left:44px}
 .set{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.25fr) minmax(0,.9fr) 32px;gap:6px;align-items:center}
+.set.timed{grid-template-columns:22px minmax(0,1fr) minmax(0,1.25fr) 32px}
+.set.timed .rest{grid-column:2/4}
 .set .sn{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .set input,.set select{width:100%;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 8px;font-size:15px}
 .set select{font-size:13px;padding:0 4px}
@@ -883,14 +885,14 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
       const row=el("div","set");row.append(el("span","sn",String(j+1)));
       const w=el("input");w.id="w-"+s0.id+"-"+k+"-"+j;w.inputMode="decimal";w.placeholder="kg";w.value=st.w||"";w.setAttribute("aria-label","Set "+(j+1)+" weight");
       const u=el("select");u.id="u-"+s0.id+"-"+k+"-"+j;u.setAttribute("aria-label","Set "+(j+1)+" type");UNITS.concat(UNITS.indexOf(st.u||"kg")<0?[st.u]:[]).forEach(x=>{const o=el("option",null,x);o.value=x;if((st.u||"kg")===x)o.selected=true;u.append(o)});
-      const r=el("input");r.id="r-"+s0.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder=isTime(st.u)?"time":"reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+(isTime(st.u)?" time":" reps"));
+      const r=el("input");r.id="r-"+s0.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder=isTime(st.u)?"m:ss":"reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+(isTime(st.u)?" time":" reps"));
       const x=el("button","x");x.type="button";x.append(ic("close","sm"));x.setAttribute("aria-label","Remove set "+(j+1));
       const upd=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
         const xi=inst(c.wk,c.plan,s0.id,true);if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;card.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
         save();clearTimeout(logTimer);logTimer=setTimeout(()=>refresh(true),400)};
-      w.addEventListener("input",upd);r.addEventListener("input",upd);r.addEventListener("change",()=>{if(isTime(u.value)&&/^\d+$/.test(r.value.trim())){r.value=fmtHold(+r.value.trim());upd()}});u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd();clearTimeout(logTimer);refresh()});
+      w.addEventListener("input",upd);r.addEventListener("input",upd);r.addEventListener("change",()=>{if(isTime(u.value)&&/^\d+$/.test(r.value.trim())){r.value=fmtHold(+r.value.trim());upd()}});u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"m:ss":"reps";if(isTime(u.value))w.value="";upd();clearTimeout(logTimer);refresh()});
       x.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){delete inst(c.wk,c.plan,s0.id).log[k]}save();refresh()});
-      row.append(w,u,r,x);
+      if(isTime(st.u)){row.classList.add("timed");row.append(r,u,x)}else row.append(w,u,r,x);
       // rest line
       const rl=el("div","rest");const mine=rest&&rest.ref&&rest.ref.sid===s0.id&&rest.ref.k===k&&rest.ref.j===j&&rest.ref.wk===c.wk,running=mine&&rest.kind!=="time",holding=mine&&rest.kind==="time";
       const tb=el("button","tmr"+(running?" on":""));tb.type="button";tb.append(ic("timer","sm"),document.createTextNode(running?"Stop rest":"Rest"));
