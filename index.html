@@ -590,7 +590,7 @@ function subline(s,i,d,wk){
 /* ---------- set log ---------- */
 const UNITS=["kg","N.w","H.k","H.k.k","v.k","Band light","Band medium","Band heavy","Band extra heavy","Time"];
 const isTime=u=>u==="Time";
-function fmtTime(r){r=String(r||"").trim();if(!r)return "–";return /^\d+(\.\d+)?$/.test(r)?r+" s":r}
+function fmtTime(r){r=String(r||"").trim();if(!r)return "–";return /^\d+(\.\d+)?$/.test(r)?mmss(Math.round(+r)):r}
 function fmtSet(x){const w=x.w?String(x.w):"",u=x.u||"kg";if(isTime(u))return (w?w+" kg · ":"")+fmtTime(x.r);const a=u==="kg"?(w?w+" kg":"kg"):(w?w+" kg "+u:u);return a+" × "+(x.r||"–")}
 function fmtSets(sets){return sets.filter(x=>x.w||x.r).map(fmtSet).join(" · ")}
 function setsLabel(t,n){const word=x=>x+(String(x)==="1"?" set":" sets");if(n)return word(n);
@@ -602,7 +602,7 @@ function historyOf(name,beforeKey){const out=[];
   return out.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0)}
 function holdSecs(v){v=String(v||"").trim().replace(",",".");if(!v)return null;let m=/^(\d{1,2}):(\d{2})$/.exec(v);if(m)return (+m[1])*60+(+m[2]);
   m=/(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i.exec(v);if(m)return Math.round(+m[1]);m=/(\d+(?:\.\d+)?)\s*min/i.exec(v);if(m)return Math.round(+m[1]*60);if(/^\d+(\.\d+)?$/.test(v))return Math.round(+v);return null}
-function fmtHold(sec){return sec<60?String(sec):mmss(sec)}
+function fmtHold(sec){return mmss(Math.round(sec))}
 function parseRest(v){v=String(v||"").trim().replace(",",".");if(!v)return null;const m=/^(\d{1,2}):(\d{1,2})$/.exec(v);if(m)return (+m[1])*60+(+m[2]);
   if(/^\d+(\.\d+)?$/.test(v)){const n=+v;return Math.round(n<=15?n*60:n)}return NaN}
 
@@ -888,7 +888,7 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
       const upd=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
         const xi=inst(c.wk,c.plan,s0.id,true);if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;card.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
         save();clearTimeout(logTimer);logTimer=setTimeout(()=>refresh(true),400)};
-      w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd();clearTimeout(logTimer);refresh()});
+      w.addEventListener("input",upd);r.addEventListener("input",upd);r.addEventListener("change",()=>{if(isTime(u.value)&&/^\d+$/.test(r.value.trim())){r.value=fmtHold(+r.value.trim());upd()}});u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd();clearTimeout(logTimer);refresh()});
       x.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){delete inst(c.wk,c.plan,s0.id).log[k]}save();refresh()});
       row.append(w,u,r,x);
       // rest line
