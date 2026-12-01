@@ -226,14 +226,23 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .cb svg{width:16px;height:16px;stroke-width:2.6}
 .exc.ticked .cb{background:var(--c);border-color:var(--c);color:var(--surface)}
 .sets{display:grid;gap:8px;margin-left:44px}
-.set{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.25fr) minmax(0,.9fr) 32px;gap:6px;align-items:center}
-.set.timed{grid-template-columns:22px minmax(0,1fr) minmax(0,1.25fr) 32px}
-.set.timed .rest{grid-column:2/4}
+@media (max-width:420px){.sets,.addset{margin-left:0}}
+.set{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,.9fr) 32px;gap:6px;align-items:center;padding:0 10px 10px}
+.set-box{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.set-box.open{border-color:color-mix(in srgb,var(--c) 45%,var(--line));box-shadow:0 1px 0 color-mix(in srgb,var(--c) 12%,transparent)}
+.set-head{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border:0;background:none;text-align:left;font:inherit;color:var(--ink)}
+.set-no{font-size:13px;font-weight:700;flex:none}
+.set-box.open .set-no{color:var(--c)}
+.set-sum{flex:1;min-width:0;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.set-head .chev{color:var(--muted);transition:transform .15s;flex:none}
+.set-box.open .set-head .chev{transform:rotate(90deg)}
+.set.timed{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 32px}
+.set.timed .rest{grid-column:1/3}
 .set .sn{font-size:12px;font-weight:700;color:var(--muted);text-align:center}
 .set input,.set select{width:100%;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 8px;font-size:15px}
 .set select{font-size:13px;padding:0 4px}
 .set .x{width:32px;height:32px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0;border-radius:8px}
-.set .rest{grid-column:2/5;display:flex;gap:6px;align-items:center}
+.set .rest{grid-column:1/4;display:flex;gap:6px;align-items:center}
 .set .tmr{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:600;color:var(--muted)}
 .set .rest{flex-wrap:wrap}
 .set .tmr.hold:not(.on){color:var(--ink)}
@@ -420,7 +429,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=20;
+const BUILD=21;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -871,6 +880,7 @@ function renderSessionSheet(){
     b.addEventListener("click",()=>{setDone(c,s0.id,!i.done);if(!i.done)toast("Nice work")});f.append(b)}
 }
 
+const setOpen=new Map();
 function exerciseCard(c,s,s0,i,it,k,dateKey){
   const on=!!(i.ex&&i.ex[k]);const card=el("div","card exc"+(on?" ticked":""));
   const top=el("div","exc-top");const cb=el("button","cb");cb.type="button";cb.append(ic("check"));cb.setAttribute("aria-pressed",String(on));cb.setAttribute("aria-label",(on?"Untick ":"Tick ")+it.n);
@@ -883,12 +893,18 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
   else if(it.l)card.append(el("div","last"+(it.nw?" new":""),it.l.replace(/^Last:/,"Before the app:")));
   if(sets.length){const wrap=el("div","sets");
     sets.forEach((st,j)=>{
-      const row=el("div","set");row.append(el("span","sn",String(j+1)));
+      const row=el("div","set");
+      const sk=c.wk+"|"+s0.id+"|"+k+"|"+j,mineT=rest&&rest.ref&&rest.ref.sid===s0.id&&rest.ref.k===k&&rest.ref.j===j&&rest.ref.wk===c.wk;
+      const open=setOpen.has(sk)?setOpen.get(sk):(j===sets.length-1||!(st.w||st.r)||!!mineT);
+      const box=el("div","set-box"+(open?" open":""));const hd=el("button","set-head");hd.type="button";hd.setAttribute("aria-expanded",String(open));
+      const sum=(st.w||st.r)?fmtSet(st)+(typeof st.rest==="number"?" · rest "+mmss(st.rest):""):"Not logged yet";
+      const chv=ic("right","sm");chv.classList.add("chev");hd.append(el("span","set-no","Set "+(j+1)),el("span","set-sum",open?"":sum),chv);
+      hd.addEventListener("click",()=>{setOpen.set(sk,!open);renderSheet()});box.append(hd);
       const w=el("input");w.id="w-"+s0.id+"-"+k+"-"+j;w.inputMode="decimal";w.placeholder="kg";w.value=st.w||"";w.setAttribute("aria-label","Set "+(j+1)+" weight");
       const u=el("select");u.id="u-"+s0.id+"-"+k+"-"+j;u.setAttribute("aria-label","Set "+(j+1)+" type");UNITS.concat(UNITS.indexOf(st.u||"kg")<0?[st.u]:[]).forEach(x=>{const o=el("option",null,x);o.value=x;if((st.u||"kg")===x)o.selected=true;u.append(o)});
       const r=el("input");r.id="r-"+s0.id+"-"+k+"-"+j;r.inputMode="text";r.placeholder=isTime(st.u)?"m:ss":"reps";r.value=st.r||"";r.setAttribute("aria-label","Set "+(j+1)+(isTime(st.u)?" time":" reps"));
       const x=el("button","x");x.type="button";x.append(ic("close","sm"));x.setAttribute("aria-label","Remove set "+(j+1));
-      const upd=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
+      const upd=()=>{setOpen.set(sk,true);const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
         const xi=inst(c.wk,c.plan,s0.id,true);if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;card.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
         save();clearTimeout(logTimer);logTimer=setTimeout(()=>refresh(true),400)};
       w.addEventListener("input",upd);r.addEventListener("input",upd);r.addEventListener("change",()=>{if(isTime(u.value)&&/^\d+$/.test(r.value.trim())){r.value=fmtHold(+r.value.trim());upd()}});u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"m:ss":"reps";if(isTime(u.value))w.value="";upd();clearTimeout(logTimer);refresh()});
@@ -904,10 +920,10 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
         hb.addEventListener("click",()=>{if(holding){stopRest();return}upd();const prevSet=hist[0]&&hist[0].sets[j];const tg=holdSecs(it.t)||holdSecs(prevSet&&isTime(prevSet.u)&&prevSet.r);
           startRest(it.n+" · set "+(j+1)+" · time",{wk:c.wk,plan:c.plan,sid:s0.id,k,j},"time",tg);renderSheet()});rl.append(hb)}
       rl.append(tb,rs,el("span","rl","rest"));row.append(rl);
-      wrap.append(row)});
+      if(open)box.append(row);wrap.append(box)});
     card.append(wrap)}
   const add=el("button","addset");add.type="button";add.append(ic("plus","sm"),document.createTextNode(sets.length?"Add set":"Log sets"));
-  add.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey);const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
+  add.addEventListener("click",()=>{const pre=c.wk+"|"+s0.id+"|"+k+"|";[...setOpen.keys()].forEach(x=>{if(x.startsWith(pre))setOpen.delete(x)});const e=logEntry(c,s0.id,k,it.n,dateKey);const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
     e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});save();refresh();const nr=$("r-"+s0.id+"-"+k+"-"+(e.sets.length-1));if(nr)nr.focus()});
   card.append(add);
   if(hist.length>1){const dt=el("details","hist");dt.append(el("summary",null,"History ("+hist.length+")"));const ol=el("ol");hist.slice(0,8).forEach(h=>{const li=el("li");li.append(el("span","hd",fmt(dateOf(h.d),{day:"2-digit",month:"short"})),document.createTextNode(fmtSets(h.sets)));ol.append(li)});dt.append(ol);card.append(dt)}
