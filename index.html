@@ -429,7 +429,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=21;
+const BUILD=22;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -924,7 +924,7 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
     card.append(wrap)}
   const add=el("button","addset");add.type="button";add.append(ic("plus","sm"),document.createTextNode(sets.length?"Add set":"Log sets"));
   add.addEventListener("click",()=>{const pre=c.wk+"|"+s0.id+"|"+k+"|";[...setOpen.keys()].forEach(x=>{if(x.startsWith(pre))setOpen.delete(x)});const e=logEntry(c,s0.id,k,it.n,dateKey);const prev=e.sets[e.sets.length-1]||(hist[0]&&(hist[0].sets[e.sets.length]||hist[0].sets[0]))||null;
-    e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});save();refresh();const nr=$("r-"+s0.id+"-"+k+"-"+(e.sets.length-1));if(nr)nr.focus()});
+    e.sets.push({w:prev?prev.w||"":"",u:prev?prev.u||"kg":"kg",r:""});save();refresh();});
   card.append(add);
   if(hist.length>1){const dt=el("details","hist");dt.append(el("summary",null,"History ("+hist.length+")"));const ol=el("ol");hist.slice(0,8).forEach(h=>{const li=el("li");li.append(el("span","hd",fmt(dateOf(h.d),{day:"2-digit",month:"short"})),document.createTextNode(fmtSets(h.sets)));ol.append(li)});dt.append(ol);card.append(dt)}
   return card;
