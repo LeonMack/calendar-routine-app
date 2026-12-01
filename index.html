@@ -233,6 +233,8 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .set .x{width:32px;height:32px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0;border-radius:8px}
 .set .rest{grid-column:2/5;display:flex;gap:6px;align-items:center}
 .set .tmr{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:600;color:var(--muted)}
+.set .rest{flex-wrap:wrap}
+.set .tmr.hold:not(.on){color:var(--ink)}
 .set .tmr.on{background:var(--c);border-color:var(--c);color:var(--surface)}
 .set .rest input{width:74px;height:34px;flex:none}
 .set .rest input.bad{border-color:var(--combat)}
@@ -598,6 +600,9 @@ function historyOf(name,beforeKey){const out=[];
   for(const wk in store.weeks){const w=store.weeks[wk];for(const pl in w){const p=w[pl];for(const sid in p){const lg=p[sid]&&p[sid].log;if(!lg)continue;
     for(const k in lg){const e=lg[k];if(e&&e.n===name&&e.d&&e.d<beforeKey&&Array.isArray(e.sets)&&e.sets.some(x=>x.w||x.r))out.push(e)}}}}
   return out.sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:0)}
+function holdSecs(v){v=String(v||"").trim().replace(",",".");if(!v)return null;let m=/^(\d{1,2}):(\d{2})$/.exec(v);if(m)return (+m[1])*60+(+m[2]);
+  m=/(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i.exec(v);if(m)return Math.round(+m[1]);m=/(\d+(?:\.\d+)?)\s*min/i.exec(v);if(m)return Math.round(+m[1]*60);if(/^\d+(\.\d+)?$/.test(v))return Math.round(+v);return null}
+function fmtHold(sec){return sec<60?String(sec):mmss(sec)}
 function parseRest(v){v=String(v||"").trim().replace(",",".");if(!v)return null;const m=/^(\d{1,2}):(\d{1,2})$/.exec(v);if(m)return (+m[1])*60+(+m[2]);
   if(/^\d+(\.\d+)?$/.test(v)){const n=+v;return Math.round(n<=15?n*60:n)}return NaN}
 
@@ -883,15 +888,18 @@ function exerciseCard(c,s,s0,i,it,k,dateKey){
       const upd=()=>{const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;t.w=w.value.trim().replace(",",".");t.u=u.value;t.r=r.value.trim();
         const xi=inst(c.wk,c.plan,s0.id,true);if((t.w||t.r)&&!(xi.ex&&xi.ex[k])){xi.ex=xi.ex||{};xi.ex[k]=true;card.classList.add("ticked");if(exDone(xi)===exCount(s))xi.done=true}
         save();clearTimeout(logTimer);logTimer=setTimeout(()=>refresh(true),400)};
-      w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd()});
+      w.addEventListener("input",upd);r.addEventListener("input",upd);u.addEventListener("change",()=>{r.placeholder=isTime(u.value)?"time":"reps";upd();clearTimeout(logTimer);refresh()});
       x.addEventListener("click",()=>{const e=logEntry(c,s0.id,k,it.n,dateKey);e.sets.splice(j,1);if(!e.sets.length){delete inst(c.wk,c.plan,s0.id).log[k]}save();refresh()});
       row.append(w,u,r,x);
       // rest line
-      const rl=el("div","rest");const running=rest&&rest.ref&&rest.ref.sid===s0.id&&rest.ref.k===k&&rest.ref.j===j&&rest.ref.wk===c.wk;
+      const rl=el("div","rest");const mine=rest&&rest.ref&&rest.ref.sid===s0.id&&rest.ref.k===k&&rest.ref.j===j&&rest.ref.wk===c.wk,running=mine&&rest.kind!=="time",holding=mine&&rest.kind==="time";
       const tb=el("button","tmr"+(running?" on":""));tb.type="button";tb.append(ic("timer","sm"),document.createTextNode(running?"Stop rest":"Rest"));
       tb.addEventListener("click",()=>{if(running){stopRest();return}upd();startRest(it.n+" · set "+(j+1),{wk:c.wk,plan:c.plan,sid:s0.id,k,j});renderSheet()});
       const rs=el("input");rs.id="rs-"+s0.id+"-"+k+"-"+j;rs.inputMode="text";rs.placeholder="m:ss";rs.value=typeof st.rest==="number"?mmss(st.rest):"";rs.disabled=!!running;rs.setAttribute("aria-label","Set "+(j+1)+" rest time");
       rs.addEventListener("change",()=>{const v=parseRest(rs.value);if(Number.isNaN(v)){rs.classList.add("bad");toast("Type the rest like 3:15, or 3 for 3 minutes");return}rs.classList.remove("bad");const e=logEntry(c,s0.id,k,it.n,dateKey),t=e.sets[j];if(!t)return;if(v==null)delete t.rest;else t.rest=v;rs.value=v==null?"":mmss(v);save()});
+      if(isTime(st.u)){const hb=el("button","tmr hold"+(holding?" on":""));hb.type="button";hb.append(ic("timer","sm"),document.createTextNode(holding?"Stop time":"Time"));
+        hb.addEventListener("click",()=>{if(holding){stopRest();return}upd();const prevSet=hist[0]&&hist[0].sets[j];const tg=holdSecs(it.t)||holdSecs(prevSet&&isTime(prevSet.u)&&prevSet.r);
+          startRest(it.n+" · set "+(j+1)+" · time",{wk:c.wk,plan:c.plan,sid:s0.id,k,j},"time",tg);renderSheet()});rl.append(hb)}
       rl.append(tb,rs,el("span","rl","rest"));row.append(rl);
       wrap.append(row)});
     card.append(wrap)}
@@ -985,8 +993,8 @@ function nativeVibrate(){if(!NATIVE)return false;try{plug("Haptics").vibrate({du
 async function nativeAwake(on){if(!NATIVE)return false;try{const K=plug("KeepAwake");on?await K.keepAwake():await K.allowSleep()}catch(e){}return true}
 const REST_NOTIF=4101;
 async function scheduleRestNotif(){if(!NATIVE)return;try{const LN=plug("LocalNotifications");await LN.cancel({notifications:[{id:REST_NOTIF}]});
-  if(!rest)return;const at=new Date(rest.start+restTarget*1000);if(at<=new Date())return;
-  await LN.schedule({notifications:[{id:REST_NOTIF,title:"Rest done · "+mmss(restTarget),body:rest.label+": time for your next set",schedule:{at,allowWhileIdle:true}}]})}catch(e){}}
+  if(!rest)return;const tg=rest.kind==="time"?rest.target:restTarget;if(!tg)return;const at=new Date(rest.start+tg*1000);if(at<=new Date())return;const hold=rest.kind==="time";
+  await LN.schedule({notifications:[{id:REST_NOTIF,title:(hold?"Time reached · ":"Rest done · ")+mmss(tg),body:rest.label+(hold?": you can stop":": time for your next set"),schedule:{at,allowWhileIdle:true}}]})}catch(e){}}
 
 /* ---------- account & cloud sync (Supabase) ---------- */
 // One row per person in the table awoke_state: the whole saved data as JSON. The newest copy wins.
@@ -1054,16 +1062,18 @@ rb.innerHTML='<div class="rb-main"><span class="rb-label" id="rbLabel"></span><s
 document.body.append(rb);
 function beep(){try{if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.25,audioCtx.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.5);o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.55)}catch(e){}}
 function saveRest(){try{if(rest)localStorage.setItem(LS+"-timer",JSON.stringify(rest));else localStorage.removeItem(LS+"-timer")}catch(e){}}
-function drawRest(){if(!rest){rb.hidden=true;return}rb.hidden=false;const sec=(Date.now()-rest.start)/1000;$("rbLabel").textContent=rest.label;$("rbTime").textContent=mmss(sec);$("rbFill").style.width=Math.min(100,sec/restTarget*100)+"%";$("rbTarget").textContent=mmss(restTarget);
-  const ready=sec>=restTarget;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}}
+function tgtOf(){return rest&&rest.kind==="time"?rest.target:restTarget}
+function drawRest(){if(!rest){rb.hidden=true;return}rb.hidden=false;const sec=(Date.now()-rest.start)/1000,tg=tgtOf(),hold=rest.kind==="time";rb.classList.toggle("hold",hold);$("rbLabel").textContent=rest.label;$("rbTime").textContent=mmss(sec);$("rbFill").style.width=(tg?Math.min(100,sec/tg*100):0)+"%";const tb=$("rbTarget");tb.hidden=hold&&!tg;tb.textContent=(hold?"Goal ":"")+(tg?mmss(tg):"");tb.disabled=hold;
+  const ready=!!tg&&sec>=tg;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}}
 async function keepAwake(on){if(NATIVE){nativeAwake(on);return}try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
 function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(!!run);drawRest()}
-function startRest(label,ref){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false};saveRest();runTick();askNotifications().then(scheduleRestNotif)}
-function stopRest(silent){if(!rest)return;const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();scheduleRestNotif();
-  if(ref){const x=inst(ref.wk,ref.plan,ref.sid),e=x.log&&x.log[ref.k],t=e&&e.sets[ref.j];if(t){t.rest=sec;save();if(sheet.kind==="session")renderSheet()}}if(!silent)toast("Rest "+mmss(sec)+(ref?" saved":""))}
+function startRest(label,ref,kind,target){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false,kind:kind||"rest",target:target||null};saveRest();runTick();askNotifications().then(scheduleRestNotif)}
+function stopRest(silent){if(!rest)return;const wasHold=rest.kind==="time";const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();scheduleRestNotif();
+  const hold=wasHold;
+  if(ref){const x=inst(ref.wk,ref.plan,ref.sid),e=x.log&&x.log[ref.k],t=e&&e.sets[ref.j];if(t){if(hold)t.r=fmtHold(sec);else t.rest=sec;save();if(sheet.kind==="session")renderSheet()}}if(!silent)toast((hold?"Time ":"Rest ")+mmss(sec)+(ref?" saved":""))}
 $("rbStop").addEventListener("click",()=>stopRest());
 $("rbReset").addEventListener("click",()=>{if(!rest)return;rest.start=Date.now();rest.alerted=false;saveRest();drawRest();scheduleRestNotif()});
-$("rbTarget").addEventListener("click",()=>{restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest();scheduleRestNotif()});
+$("rbTarget").addEventListener("click",()=>{if(rest&&rest.kind==="time")return;restTarget=TARGETS[(TARGETS.indexOf(restTarget)+1)%TARGETS.length];try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}if(rest&&(Date.now()-rest.start)/1000<restTarget){rest.alerted=false;saveRest()}drawRest();scheduleRestNotif()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(rest){keepAwake(true);drawRest()}renderMain()}});
 window.addEventListener("storage",e=>{if(e.key===LS){try{store=normalize(JSON.parse(e.newValue||"{}"))}catch(x){}refresh()}});
 
