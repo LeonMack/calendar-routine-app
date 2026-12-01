@@ -241,13 +241,21 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 
 /* exercise cards */
 .exc{padding:14px;display:grid;gap:10px}
-/* dotted line linking the exercises of a block, from one checkbox to the next */
-.sec>.exc{position:relative}
-.sec>.exc:not(:last-child)::after{content:"";position:absolute;left:29px;top:48px;bottom:-25px;border-left:2px dotted color-mix(in srgb,var(--c) 45%,var(--line));pointer-events:none}
-.sec>.exc+.exc::before{content:"";position:absolute;left:29px;top:-1px;height:15px;border-left:2px dotted color-mix(in srgb,var(--c) 45%,var(--line));pointer-events:none}
-.sec>.exc.ticked:not(:last-child)::after{border-left-style:solid;border-left-color:color-mix(in srgb,var(--c) 70%,transparent)}
-.sec>.exc.ticked+.exc::before{border-left-style:solid;border-left-color:color-mix(in srgb,var(--c) 70%,transparent)}
-.exc>.set-wrap,.exc .sets,.exc .addset,.exc .hist,.exc-top{position:relative;z-index:1}
+/* exercise blocks (Neck, Core…): collapsible, joined by a dotted line from one block to the next */
+.blk{position:relative;display:grid;gap:10px}
+.blk:not(.last)::before{content:"";position:absolute;left:12px;top:34px;bottom:-34px;border-left:2px dotted color-mix(in srgb,var(--c,var(--ink)) 50%,var(--line));pointer-events:none}
+.blk.done:not(.last)::before{border-left-style:solid;border-left-color:color-mix(in srgb,var(--c,var(--ink)) 75%,transparent)}
+.blk-head{position:relative;z-index:1;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:4px 4px 4px 0;border:0;background:none;text-align:left;font:inherit;color:var(--fg)}
+.blk-head h2{flex:1;margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.blk.open .blk-head h2{color:var(--fg)}
+.blk-node{width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--c,var(--ink)) 55%,var(--line));background:var(--bg);color:var(--surface)}
+.blk.done .blk-node{background:var(--c,var(--ink));border-color:var(--c,var(--ink))}
+.blk-count{font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.blk.done .blk-count{color:var(--c,var(--ink))}
+.blk-head .chev{color:var(--muted);transition:transform .15s}
+.blk.open .blk-head .chev{transform:rotate(90deg)}
+.blk-body{display:grid;gap:10px;padding-left:36px}
+@media (max-width:420px){.blk-body{padding-left:24px}}
 .exc-top{display:flex;align-items:center;gap:12px}
 .exc-top .nm{flex:1;min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .exc.ticked .nm{color:var(--muted)}
@@ -469,7 +477,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=23;
+const BUILD=24;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -898,7 +906,18 @@ function renderSessionSheet(){
 
   // exercises
   (s.blocks||[]).forEach((blk,bi)=>{
-    const sec=el("section","sec");sec.append(secH(s.type==="run"?"Plan":blk.h));
+    if(s.type!=="run"){
+      const bk=c.wk+"|"+s0.id+"|"+bi,tot=blk.items.length,dn=blk.items.filter((it,ii)=>i.ex&&i.ex[bi+"-"+ii]).length;
+      const open=blockOpen.has(bk)?blockOpen.get(bk):dn<tot,last=bi===s.blocks.length-1;
+      const sec=el("section","blk"+(open?" open":"")+(dn===tot?" done":"")+(last?" last":""));
+      const hd=el("button","blk-head");hd.type="button";hd.setAttribute("aria-expanded",String(open));
+      const nd=el("span","blk-node");if(dn===tot)nd.append(ic("check","sm"));
+      const chv=ic("right","sm");chv.classList.add("chev");
+      hd.append(nd,el("h2",null,blk.h),el("span","blk-count",dn+"/"+tot),chv);
+      hd.addEventListener("click",()=>{blockOpen.set(bk,!open);renderSheet()});sec.append(hd);
+      if(open){const bd=el("div","blk-body");blk.items.forEach((it,ii)=>bd.append(exerciseCard(c,s,s0,i,it,bi+"-"+ii,dateKey)));sec.append(bd)}
+      body.append(sec);return}
+    const sec=el("section","sec");sec.append(secH("Plan"));
     if(s.type==="run"){const pc=el("div","card panel");const ul=el("ul","wo");blk.items.forEach(it=>{const li=el("li");li.append(el("span",null,it.n),el("span","s",it.t||""));ul.append(li)});pc.append(ul);sec.append(pc)}
     else blk.items.forEach((it,ii)=>sec.append(exerciseCard(c,s,s0,i,it,bi+"-"+ii,dateKey)));
     body.append(sec);
@@ -922,7 +941,7 @@ function renderSessionSheet(){
     b.addEventListener("click",()=>{setDone(c,s0.id,!i.done);if(!i.done)toast("Nice work")});f.append(b)}
 }
 
-const setOpen=new Map();
+const setOpen=new Map(),blockOpen=new Map();
 function exerciseCard(c,s,s0,i,it,k,dateKey){
   const on=!!(i.ex&&i.ex[k]);const card=el("div","card exc"+(on?" ticked":""));
   const top=el("div","exc-top");const cb=el("button","cb");cb.type="button";cb.append(ic("check"));cb.setAttribute("aria-pressed",String(on));cb.setAttribute("aria-label",(on?"Untick ":"Tick ")+it.n);
