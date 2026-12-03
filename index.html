@@ -263,6 +263,8 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .exc-top{display:flex;align-items:center;gap:12px}
 .grip{flex:none;width:30px;height:36px;margin-right:-6px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}
 .grip svg{width:20px;height:20px;fill:currentColor}
+.grip.armed{background:color-mix(in srgb,var(--c,var(--ink)) 16%,transparent);color:var(--c,var(--ink))}
+.exc.arming{outline:2px dashed color-mix(in srgb,var(--c,var(--ink)) 60%,transparent);outline-offset:2px}
 .blk-body.sorting .exc:not(.dragging){transition:transform .15s ease}
 .exc.dragging{position:relative;z-index:5;box-shadow:var(--shadow);cursor:grabbing;opacity:.97}
 .exc-top .nm{min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
@@ -491,7 +493,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=29;
+const BUILD=30;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -967,6 +969,10 @@ function blockOrder(key,n){const o=store.order&&store.order[key];if(Array.isArra
 function makeSortable(bd,key){
   bd.querySelectorAll(".grip").forEach(g=>g.addEventListener("pointerdown",e=>{
     if(e.button>0)return;e.preventDefault();
+    // first tap only arms the handle; a second tap (or double-tap-and-hold) within 3 s starts the drag
+    if(!g.classList.contains("armed")){bd.querySelectorAll(".grip.armed").forEach(x=>{x.classList.remove("armed");x.closest(".exc").classList.remove("arming")});
+      g.classList.add("armed");g.closest(".exc").classList.add("arming");clearTimeout(g._t);g._t=setTimeout(()=>{g.classList.remove("armed");const c0=g.closest(".exc");if(c0)c0.classList.remove("arming")},3000);return}
+    clearTimeout(g._t);
     const card=g.closest(".exc"),cards=[...bd.children],from=cards.indexOf(card),rects=cards.map(x=>x.getBoundingClientRect()),gap=10,startY=e.clientY;let to=from;
     try{g.setPointerCapture(e.pointerId)}catch(x){}
     bd.classList.add("sorting");card.classList.add("dragging");
