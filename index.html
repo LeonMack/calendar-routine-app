@@ -261,6 +261,10 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .blk.done .blk-body{border-style:solid;border-color:color-mix(in srgb,var(--c,var(--ink)) 45%,transparent)}
 @media (max-width:420px){.blk-body{padding:10px}}
 .exc-top{display:flex;align-items:center;gap:12px}
+.grip{flex:none;width:30px;height:36px;margin-right:-6px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}
+.grip svg{width:20px;height:20px;fill:currentColor}
+.blk-body.sorting .exc:not(.dragging){transition:transform .15s ease}
+.exc.dragging{position:relative;z-index:5;box-shadow:var(--shadow);cursor:grabbing;opacity:.97}
 .exc-top .nm{min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
 .exc-tog{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;text-align:left;font:inherit;color:var(--fg)}
 .exc-tx{flex:1;min-width:0;display:grid;gap:1px}
@@ -487,7 +491,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=28;
+const BUILD=29;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -589,7 +593,8 @@ function cycleWeek(w){const diff=Math.round((w-CYCLE_START)/(7*864e5));return di
 function normalize(s){
   const sd=D.skillDefaults,sk=s.skills||{};
   return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null},
-    skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]}}
+    skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]},
+    order:(s.order&&typeof s.order==="object")?s.order:{}}
 }
 let store=normalize({});
 try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s&&s.weeks)store=normalize(s)}catch(e){}
@@ -926,7 +931,11 @@ function renderSessionSheet(){
       const chv=ic("right","sm");chv.classList.add("chev");
       hd.append(nd,el("h2",null,blk.h),el("span","blk-count",dn+"/"+tot),chv);
       hd.addEventListener("click",()=>{blockOpen.set(bk,!open);renderSheet()});sec.append(hd);
-      if(open){const bd=el("div","blk-body");blk.items.forEach((it,ii)=>bd.append(exerciseCard(c,s,s0,i,it,bi+"-"+ii,dateKey)));sec.append(bd)}
+      if(open){const bd=el("div","blk-body"),okey=c.plan+"|"+s0.id+"|"+bi;
+        blockOrder(okey,tot).forEach(ii=>{const card=exerciseCard(c,s,s0,i,blk.items[ii],bi+"-"+ii,dateKey);card.dataset.ii=String(ii);
+          if(tot>1){const g=el("button","grip");g.type="button";g.setAttribute("aria-label","Drag to reorder "+blk.items[ii].n);g.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';card.querySelector(".exc-top").append(g)}
+          bd.append(card)});
+        makeSortable(bd,okey);sec.append(bd)}
       body.append(sec);return}
     const sec=el("section","sec");sec.append(secH("Plan"));
     if(s.type==="run"){const pc=el("div","card panel");const ul=el("ul","wo");blk.items.forEach(it=>{const li=el("li");li.append(el("span",null,it.n),el("span","s",it.t||""));ul.append(li)});pc.append(ul);sec.append(pc)}
@@ -953,6 +962,22 @@ function renderSessionSheet(){
 }
 
 const setOpen=new Map(),blockOpen=new Map(),cardOpen=new Map();
+/* exercise order inside a block: saved per plan + session + block, as a list of the plan's item indexes */
+function blockOrder(key,n){const o=store.order&&store.order[key];if(Array.isArray(o)&&o.length===n&&o.slice().sort((a,b)=>a-b).every((v,ix)=>v===ix))return o.slice();return Array.from({length:n},(_,ix)=>ix)}
+function makeSortable(bd,key){
+  bd.querySelectorAll(".grip").forEach(g=>g.addEventListener("pointerdown",e=>{
+    if(e.button>0)return;e.preventDefault();
+    const card=g.closest(".exc"),cards=[...bd.children],from=cards.indexOf(card),rects=cards.map(x=>x.getBoundingClientRect()),gap=10,startY=e.clientY;let to=from;
+    try{g.setPointerCapture(e.pointerId)}catch(x){}
+    bd.classList.add("sorting");card.classList.add("dragging");
+    const move=ev=>{const dy=ev.clientY-startY;card.style.transform="translateY("+dy+"px)";const mid=rects[from].top+rects[from].height/2+dy;to=from;
+      cards.forEach((x,j)=>{if(j===from)return;const m=rects[j].top+rects[j].height/2;if(j<from&&mid<m)to=Math.min(to,j);if(j>from&&mid>m)to=Math.max(to,j)});
+      const h=rects[from].height+gap;cards.forEach((x,j)=>{if(j===from)return;let sh=0;if(from<to&&j>from&&j<=to)sh=-h;if(to<from&&j>=to&&j<from)sh=h;x.style.transform=sh?"translateY("+sh+"px)":""})};
+    const end=()=>{g.removeEventListener("pointermove",move);g.removeEventListener("pointerup",end);g.removeEventListener("pointercancel",end);
+      cards.forEach(x=>x.style.transform="");bd.classList.remove("sorting");card.classList.remove("dragging");
+      if(to!==from){const cur=cards.map(x=>+x.dataset.ii);const [m]=cur.splice(from,1);cur.splice(to,0,m);store.order=store.order||{};store.order[key]=cur;save();try{nativeVibrate()}catch(x){}}
+      renderSheet()};
+    g.addEventListener("pointermove",move);g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end)}))}
 function exerciseCard(c,s,s0,i,it,k,dateKey){
   const on=!!(i.ex&&i.ex[k]);const card=el("div","card exc"+(on?" ticked":""));
   const top=el("div","exc-top");const cb=el("button","cb");cb.type="button";cb.append(ic("check"));cb.setAttribute("aria-pressed",String(on));cb.setAttribute("aria-label",(on?"Untick ":"Tick ")+it.n);
