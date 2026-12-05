@@ -291,8 +291,8 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .iv-log .addset{margin-left:0}
 .grip{flex:none;width:30px;height:36px;margin-right:-6px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}
 .grip svg{width:20px;height:20px;fill:currentColor}
-.grip.armed{background:color-mix(in srgb,var(--c,var(--ink)) 16%,transparent);color:var(--c,var(--ink))}
-.exc.arming{outline:2px dashed color-mix(in srgb,var(--c,var(--ink)) 60%,transparent);outline-offset:2px}
+.exc.holding{transform:scale(.985);transition:transform .45s ease;outline:2px dashed color-mix(in srgb,var(--c,var(--ink)) 55%,transparent);outline-offset:2px}
+.exc.holding .grip{background:color-mix(in srgb,var(--c,var(--ink)) 16%,transparent);color:var(--c,var(--ink))}
 .blk-body.sorting .exc:not(.dragging){transition:transform .15s ease}
 .exc.dragging{position:relative;z-index:5;box-shadow:var(--shadow);cursor:grabbing;opacity:.97}
 .exc-top .nm{min-width:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
@@ -521,7 +521,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=31;
+const BUILD=32;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -964,7 +964,7 @@ function renderSessionSheet(){
       hd.addEventListener("click",()=>{blockOpen.set(bk,!open);renderSheet()});sec.append(hd);
       if(open){const bd=el("div","blk-body"),okey=c.plan+"|"+s0.id+"|"+bi;
         blockOrder(okey,tot).forEach(ii=>{const card=exerciseCard(c,s,s0,i,blk.items[ii],bi+"-"+ii,dateKey);card.dataset.ii=String(ii);
-          if(tot>1){const g=el("button","grip");g.type="button";g.setAttribute("aria-label","Drag to reorder "+blk.items[ii].n);g.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';card.querySelector(".exc-top").append(g)}
+          if(tot>1){const g=el("button","grip");g.type="button";g.setAttribute("aria-label","Hold and drag to reorder "+blk.items[ii].n);g.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';card.querySelector(".exc-top").append(g)}
           bd.append(card)});
         makeSortable(bd,okey);sec.append(bd)}
       body.append(sec);return}
@@ -996,21 +996,24 @@ const setOpen=new Map(),blockOpen=new Map(),cardOpen=new Map();
 /* exercise order inside a block: saved per plan + session + block, as a list of the plan's item indexes */
 function blockOrder(key,n){const o=store.order&&store.order[key];if(Array.isArray(o)&&o.length===n&&o.slice().sort((a,b)=>a-b).every((v,ix)=>v===ix))return o.slice();return Array.from({length:n},(_,ix)=>ix)}
 function makeSortable(bd,key){
+  // press and hold the handle (~0.45 s) to pick a card up; a tap or an early move does nothing
   bd.querySelectorAll(".grip").forEach(g=>g.addEventListener("pointerdown",e=>{
     if(e.button>0)return;e.preventDefault();
-    // first tap only arms the handle; a second tap (or double-tap-and-hold) within 3 s starts the drag
-    if(!g.classList.contains("armed")){bd.querySelectorAll(".grip.armed").forEach(x=>{x.classList.remove("armed");x.closest(".exc").classList.remove("arming")});
-      g.classList.add("armed");g.closest(".exc").classList.add("arming");clearTimeout(g._t);g._t=setTimeout(()=>{g.classList.remove("armed");const c0=g.closest(".exc");if(c0)c0.classList.remove("arming")},3000);return}
-    clearTimeout(g._t);
-    const card=g.closest(".exc"),cards=[...bd.children],from=cards.indexOf(card),rects=cards.map(x=>x.getBoundingClientRect()),gap=10,startY=e.clientY;let to=from;
+    const card=g.closest(".exc"),x0=e.clientX,y0=e.clientY;let lastY=y0,live=false,from,to,cards,rects;const gap=10;
     try{g.setPointerCapture(e.pointerId)}catch(x){}
-    bd.classList.add("sorting");card.classList.add("dragging");
-    const move=ev=>{const dy=ev.clientY-startY;card.style.transform="translateY("+dy+"px)";const mid=rects[from].top+rects[from].height/2+dy;to=from;
-      cards.forEach((x,j)=>{if(j===from)return;const m=rects[j].top+rects[j].height/2;if(j<from&&mid<m)to=Math.min(to,j);if(j>from&&mid>m)to=Math.max(to,j)});
-      const h=rects[from].height+gap;cards.forEach((x,j)=>{if(j===from)return;let sh=0;if(from<to&&j>from&&j<=to)sh=-h;if(to<from&&j>=to&&j<from)sh=h;x.style.transform=sh?"translateY("+sh+"px)":""})};
-    const end=()=>{g.removeEventListener("pointermove",move);g.removeEventListener("pointerup",end);g.removeEventListener("pointercancel",end);
+    card.classList.add("holding");
+    const begin=()=>{live=true;card.classList.remove("holding");cards=[...bd.children];from=cards.indexOf(card);to=from;rects=cards.map(x=>x.getBoundingClientRect());
+      bd.classList.add("sorting");card.classList.add("dragging");try{nativeVibrate()||navigator.vibrate&&navigator.vibrate(30)}catch(x){}move({clientX:x0,clientY:lastY})};
+    const timer=setTimeout(begin,450);
+    const move=ev=>{lastY=ev.clientY;
+      if(!live){if(Math.abs(ev.clientX-x0)>10||Math.abs(ev.clientY-y0)>10){clearTimeout(timer);card.classList.remove("holding")}return}
+      const dy=ev.clientY-y0;card.style.transform="translateY("+dy+"px)";const mid=rects[from].top+rects[from].height/2+dy;to=from;
+      cards.forEach((x,k)=>{if(k===from)return;const m=rects[k].top+rects[k].height/2;if(k<from&&mid<m)to=Math.min(to,k);if(k>from&&mid>m)to=Math.max(to,k)});
+      const h=rects[from].height+gap;cards.forEach((x,k)=>{if(k===from)return;let sh=0;if(from<to&&k>from&&k<=to)sh=-h;if(to<from&&k>=to&&k<from)sh=h;x.style.transform=sh?"translateY("+sh+"px)":""})};
+    const end=()=>{clearTimeout(timer);g.removeEventListener("pointermove",move);g.removeEventListener("pointerup",end);g.removeEventListener("pointercancel",end);card.classList.remove("holding");
+      if(!live)return;
       cards.forEach(x=>x.style.transform="");bd.classList.remove("sorting");card.classList.remove("dragging");
-      if(to!==from){const cur=cards.map(x=>+x.dataset.ii);const [m]=cur.splice(from,1);cur.splice(to,0,m);store.order=store.order||{};store.order[key]=cur;save();try{nativeVibrate()}catch(x){}}
+      if(to!==from){const cur=cards.map(x=>+x.dataset.ii);const [m]=cur.splice(from,1);cur.splice(to,0,m);store.order=store.order||{};store.order[key]=cur;save()}
       renderSheet()};
     g.addEventListener("pointermove",move);g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end)}))}
 function exerciseCard(c,s,s0,i,it,k,dateKey){
