@@ -261,6 +261,34 @@ details.tips ul{margin:0;padding:0 16px 14px 34px;display:grid;gap:6px;font-size
 .blk.done .blk-body{border-style:solid;border-color:color-mix(in srgb,var(--c,var(--ink)) 45%,transparent)}
 @media (max-width:420px){.blk-body{padding:10px}}
 .exc-top{display:flex;align-items:center;gap:12px}
+.rmode{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);justify-self:start}
+.rmode button{border:0;background:none;padding:7px 14px;border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
+.rmode button.on{background:var(--surface);color:var(--fg);box-shadow:var(--shadow-sm)}
+.stack{display:grid;gap:14px}
+.iv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.iv-grid .field{min-width:0}.iv-grid .inp{width:100%;min-width:0;max-width:none}
+.iv-timer{padding:16px;display:grid;gap:12px}
+.iv-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.iv-phase{font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.iv-left{font-size:56px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.iv-timer.ph-work .iv-phase,.iv-timer.ph-work .iv-left{color:var(--c,var(--run))}
+.iv-timer.ph-rest .iv-phase{color:var(--ink)}
+.iv-timer.ph-done .iv-phase{color:var(--run)}
+.iv-timer.paused .iv-left{opacity:.5}
+.iv-sub{font-size:14px;color:var(--muted);margin-top:-6px}
+.iv-bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.iv-bar b{display:block;height:100%;width:0;background:var(--c,var(--run));transition:width .25s linear}
+.iv-dots{display:flex;gap:6px;flex-wrap:wrap}.iv-dots i{width:22px;height:8px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line)}
+.iv-dots i.now{background:color-mix(in srgb,var(--c,var(--run)) 45%,transparent);border-color:var(--c,var(--run))}.iv-dots i.done{background:var(--c,var(--run));border-color:var(--c,var(--run))}
+.iv-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.iv-btns .btn.block:only-child{grid-column:1/-1}
+.danger-btn{color:var(--combat)}
+.iv-go{min-height:52px;font-size:17px}
+.iv-log{display:grid;gap:10px}
+.iv-rows{display:grid;gap:8px}
+.iv-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto minmax(0,1fr) 32px;gap:6px;align-items:center}
+.iv-row .sn{font-size:12px;font-weight:700;color:var(--muted);text-align:center}.iv-row .u{font-size:12px;color:var(--muted)}
+.iv-row input{width:100%;min-width:0;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);padding:0 8px;font-size:15px}
+.iv-row .x{width:32px;height:32px;border:0;background:none;color:var(--muted);display:grid;place-items:center;padding:0}
+.iv-log .addset{margin-left:0}
 .grip{flex:none;width:30px;height:36px;margin-right:-6px;display:grid;place-items:center;border:0;background:none;padding:0;color:var(--muted);cursor:grab;touch-action:none;border-radius:8px}
 .grip svg{width:20px;height:20px;fill:currentColor}
 .grip.armed{background:color-mix(in srgb,var(--c,var(--ink)) 16%,transparent);color:var(--c,var(--ink))}
@@ -493,7 +521,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=30;
+const BUILD=31;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -543,7 +571,7 @@ const PLANS={
      {n:"Ab crunch machine",t:"2 sets",l:"Last: 99 kg × 10 · 110 kg × 9"}]}]},
   intervals:{type:"run",title:"Intervals",time:"Extra, after the workout",dur:30,optional:true,
    notes:["Added on pull days: in your rotation they're always two days away from leg day or a distance run.","Goal: 16 km/h for 4 × 4 min."],
-   blocks:[{h:"Session",items:[{n:"Interval run",t:"4 × 4 min"}]}]}
+   blocks:[{h:"Session",items:[{n:"Interval run",t:"4 × 4 min"}]}],iv:{n:4,work:240,speed:16,rest:180}}
  }}
 };
 
@@ -924,6 +952,7 @@ function renderSessionSheet(){
 
   // exercises
   (s.blocks||[]).forEach((blk,bi)=>{
+    if(s.type==="run"&&runMode(s0,i)==="int")return;
     if(s.type!=="run"){
       const bk=c.wk+"|"+s0.id+"|"+bi,tot=blk.items.length,dn=blk.items.filter((it,ii)=>i.ex&&i.ex[bi+"-"+ii]).length;
       const open=!!blockOpen.get(bk),last=bi===s.blocks.length-1;
@@ -1236,7 +1265,7 @@ function tgtOf(){return rest&&rest.kind==="time"?rest.target:restTarget}
 function drawRest(){if(!rest){rb.hidden=true;return}rb.hidden=false;const sec=(Date.now()-rest.start)/1000,tg=tgtOf(),hold=rest.kind==="time";rb.classList.toggle("hold",hold);$("rbLabel").textContent=rest.label;$("rbTime").textContent=mmss(sec);$("rbFill").style.width=(tg?Math.min(100,sec/tg*100):0)+"%";const tb=$("rbTarget");tb.hidden=hold&&!tg;tb.textContent=(hold?"Goal ":"")+(tg?mmss(tg):"");tb.disabled=hold;
   const ready=!!tg&&sec>=tg;rb.classList.toggle("ready",ready);if(ready&&!rest.alerted){rest.alerted=true;saveRest();beep();if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}}}
 async function keepAwake(on){if(NATIVE){nativeAwake(on);return}try{if(on&&!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null})}else if(!on&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
-function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else keepAwake(!!run);drawRest()}
+function runTick(){clearInterval(restTick);if(rest){restTick=setInterval(drawRest,250);keepAwake(true)}else syncWake();drawRest()}
 function startRest(label,ref,kind,target){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}if(rest)stopRest(true);rest={start:Date.now(),label,ref,alerted:false,kind:kind||"rest",target:target||null};saveRest();runTick();askNotifications().then(scheduleRestNotif)}
 function stopRest(silent){if(!rest)return;const wasHold=rest.kind==="time";const sec=Math.round((Date.now()-rest.start)/1000),ref=rest.ref;rest=null;saveRest();runTick();scheduleRestNotif();
   const hold=wasHold;
@@ -1318,7 +1347,7 @@ function stopWatch(){
   if(NATIVE&&watchId&&watchId!=="pending"){try{plug("BackgroundGeolocation").removeWatcher({id:watchId})}catch(e){}}
   if(webWatch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(webWatch);
   watchId=null;webWatch=null;gpsAcc=null;gpsSrc=null;gpsErr=null;gpsMsg=null;gpsFixes=0}
-function syncWake(){keepAwake(!!rest||!!run)}
+function syncWake(){keepAwake(!!rest||!!run||!!(ivt&&ivt.status==="running"))}
 function runLoop(){clearInterval(runTickId);if(run){runTickId=setInterval(drawRun,500)}drawRun();document.body.classList.toggle("has-run",!!run)}
 function startRun(ref,label,goal){
   if(run){toast("A run is already going");return}
@@ -1402,8 +1431,110 @@ function renderRunSheet(){
 }
 
 /* run block inside a session */
+/* ---------- interval runs: plan, timer, log ---------- */
+const IV_KEY=LS+"-ivt",IV_NOTIF=7100,IV_READY=10,IV_DEF={n:4,work:240,speed:16,rest:180};
+let ivt=null,ivTickId=null;
+try{const v=JSON.parse(localStorage.getItem(IV_KEY)||"null");if(v&&v.ref&&v.plan)ivt=v}catch(e){}
+function saveIvt(){try{if(ivt)localStorage.setItem(IV_KEY,JSON.stringify(ivt));else localStorage.removeItem(IV_KEY)}catch(e){}}
+function ivPhases(p){const a=[{k:"ready",d:IV_READY}];for(let j=0;j<p.n;j++){a.push({k:"work",d:p.work,j});if(j<p.n-1&&p.rest>0)a.push({k:"rest",d:p.rest,j})}return a}
+function ivElapsed(){return ivt?(ivt.accum+(ivt.status==="running"?Date.now()-ivt.seg:0))/1000+ivt.skip:0}
+function ivAt(e){const ph=ivPhases(ivt.plan);let t=0;for(let x=0;x<ph.length;x++){if(e<t+ph[x].d)return{x,ph:ph[x],left:t+ph[x].d-e,start:t,phs:ph,total:ph.reduce((a,b)=>a+b.d,0)};t+=ph[x].d}return{x:ph.length,ph:{k:"done",d:0},left:0,start:t,phs:ph,total:t}}
+function ivTone(f,n,gap){try{if(!audioCtx)return;for(let q=0;q<n;q++){const t0=audioCtx.currentTime+q*(gap||.22),o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(.3,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+.18);o.connect(g).connect(audioCtx.destination);o.start(t0);o.stop(t0+.2)}}catch(e){}}
+function ivBuzz(p){if(!nativeVibrate()){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}}
+function ivCue(k){if(k==="work"){ivTone(1046,2);ivBuzz([250,100,250])}else if(k==="rest"){ivTone(523,1);ivBuzz([400])}else if(k==="done"){ivTone(880,3,.28);ivBuzz([300,120,300,120,300])}}
+function ivSetsOf(x){x.iv=x.iv||{};x.iv.sets=Array.isArray(x.iv.sets)?x.iv.sets.map(z=>z||{v:"",t:""}):[];return x.iv.sets}
+function ivLog(j,spent){const r=ivt.ref,x=inst(r.wk,r.plan,r.sid,true),ss=ivSetsOf(x);while(ss.length<j)ss.push({v:"",t:""});
+  if(!ss[j]||!ss[j].t)ss[j]={v:String(ivt.plan.speed),t:fmtHold(spent)};x.iv.d=r.dateKey;save();
+  if(sheet.kind==="session"&&!(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)))renderSheet()}
+function ivProcess(){if(!ivt||ivt.status==="done")return;const e=ivElapsed(),a=ivAt(e);let ch=false;
+  while(ivt.idx<a.x){const ph=a.phs[ivt.idx];if(ph&&ph.k==="work")ivLog(ph.j,Math.max(0,Math.round(ph.d-(ivt.cut||0))));ivt.cut=0;ivt.idx++;ch=true;
+    if(ivt.idx===a.x)ivCue(a.ph.k)}
+  if(a.ph.k==="done"){ivt.accum+=ivt.status==="running"?Date.now()-ivt.seg:0;ivt.status="done";saveIvt();toast("Intervals done. Nice work");ivSchedule();syncWake();ivLoop();if(sheet.kind==="session")renderSheet();return}
+  const nx=a.phs[a.x+1];if(a.ph.k!=="work"&&nx&&nx.k==="work"&&ivt.status==="running"){const sc=Math.ceil(a.left);if(sc>=1&&sc<=3&&ivt.cd!==a.x*10+sc){ivt.cd=a.x*10+sc;ivTone(660,1)}}
+  if(ch)saveIvt()}
+function ivAudio(){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}else if(audioCtx.state==="suspended")audioCtx.resume()}catch(e){}}
+function ivStart(ref,plan){if(ivt&&ivt.status!=="done"){toast("An interval timer is already running");return}ivAudio();
+  ivt={ref,plan:Object.assign({},plan),status:"running",accum:0,seg:Date.now(),skip:0,idx:0,cut:0};saveIvt();askNotifications().then(ivSchedule);syncWake();ivLoop();renderSheet()}
+function ivPause(){if(!ivt||ivt.status!=="running")return;ivt.accum+=Date.now()-ivt.seg;ivt.status="paused";saveIvt();ivSchedule();syncWake();renderSheet()}
+function ivResume(){if(!ivt||ivt.status!=="paused")return;ivAudio();ivt.seg=Date.now();ivt.status="running";saveIvt();ivSchedule();syncWake();renderSheet()}
+function ivSkip(){if(!ivt||ivt.status==="done")return;const a=ivAt(ivElapsed());if(a.ph.k==="work")ivt.cut=a.left;ivt.skip+=a.left+.01;ivProcess();saveIvt();ivSchedule();drawIv()}
+function ivStop(){ivt=null;saveIvt();ivSchedule();syncWake();ivLoop();renderSheet()}
+async function ivSchedule(){if(!NATIVE)return;try{const LN=plug("LocalNotifications");const ids=[];for(let q=0;q<40;q++)ids.push({id:IV_NOTIF+q});await LN.cancel({notifications:ids});
+  if(!ivt||ivt.status!=="running")return;const e=ivElapsed(),a=ivAt(e),now=Date.now(),list=[];let t=a.start;
+  for(let x=a.x;x<a.phs.length&&list.length<40;x++){t+=a.phs[x].d;const nx=a.phs[x+1],at=new Date(now+(t-e)*1000);
+    const title=!nx?"Intervals done":nx.k==="work"?"Go: interval "+(nx.j+1)+" of "+ivt.plan.n:"Recover "+mmss(nx.d);
+    list.push({id:IV_NOTIF+list.length,title,body:nx&&nx.k==="work"?ivt.plan.speed+" km/h for "+mmss(nx.d):"",schedule:{at,allowWhileIdle:true}})}
+  if(list.length)await LN.schedule({notifications:list})}catch(e){}}
+function ivLoop(){clearInterval(ivTickId);if(ivt&&ivt.status!=="done")ivTickId=setInterval(()=>{ivProcess();drawIv()},250);drawIv()}
+function drawIv(){if(!ivt)return;const box=$("ivBox");if(!box||!$("ivPhase"))return;const a=ivAt(ivElapsed()),k=a.ph.k;
+  box.className="card iv-timer ph-"+k+(ivt.status==="paused"?" paused":"");
+  const L={ready:"Get ready",work:"Work",rest:"Recover",done:"Done"};$("ivPhase").textContent=ivt.status==="paused"?"Paused · "+L[k]:L[k];
+  $("ivLeft").textContent=k==="done"?mmss(Math.round(ivt.accum/1000)):mmss(Math.ceil(a.left));
+  $("ivSub").textContent=k==="work"?"Interval "+(a.ph.j+1)+" of "+ivt.plan.n+" · "+ivt.plan.speed+" km/h":k==="rest"?"Next: interval "+(a.ph.j+2)+" of "+ivt.plan.n:k==="ready"?"Interval 1 of "+ivt.plan.n+" starts soon":ivt.plan.n+" intervals finished";
+  $("ivFill").style.width=Math.min(100,(a.total?(ivElapsed()/a.total*100):100))+"%";
+  const dots=$("ivDots");if(dots)[...dots.children].forEach((d,ix)=>{const st=a.ph.k==="done"||ix<(a.ph.k==="work"?a.ph.j:a.ph.k==="rest"?a.ph.j+1:0)?"done":(a.ph.k==="work"&&ix===a.ph.j?"now":"");d.className=st})}
+function ivPlanFor(s0,i,dateKey){if(i.iv&&i.iv.plan)return i.iv.plan;const h=ivHistory(dateKey);if(h.length&&h[0].plan)return h[0].plan;return s0.iv||IV_DEF}
+function ivHistory(beforeKey){const out=[];for(const wk in store.weeks){const w=store.weeks[wk];for(const pl in w){for(const sid in w[pl]){const x=w[pl][sid];
+  if(x&&x.iv&&x.iv.d&&x.iv.d<beforeKey&&Array.isArray(x.iv.sets)&&x.iv.sets.some(z=>z&&z.t))out.push(x.iv)}}}return out.sort((a,b)=>a.d<b.d?1:-1)}
+function fmtIv(sets){const ok=(sets||[]).filter(z=>z&&(z.t||z.v));if(!ok.length)return "–";const vs=[...new Set(ok.map(z=>z.v||"–"))],ts=[...new Set(ok.map(z=>z.t||"–"))];
+  if(vs.length===1&&ts.length===1)return ok.length+" × "+ts[0]+" @ "+vs[0]+" km/h";return ok.map(z=>(z.t||"–")+" @ "+(z.v||"–")).join(" · ")+" km/h"}
+function ivKm(sets){let m=0;(sets||[]).forEach(z=>{const v=parseFloat(String(z&&z.v||"").replace(",",".")),t=parseRest(z&&z.t);if(v>0&&t>0)m+=v*t/3600});return m}
+function intervalSection(c,s0,i,dateKey){
+  const sec=el("section","sec");const plan=ivPlanFor(s0,i,dateKey),act=ivt&&ivt.ref&&ivt.ref.sid===s0.id&&ivt.ref.wk===c.wk;
+  // plan
+  sec.append(secH("Plan"));const pc=el("div","card panel iv-plan");const g=el("div","iv-grid");
+  const setPlan=(f,v)=>{const x=inst(c.wk,c.plan,s0.id,true);x.iv=x.iv||{};x.iv.plan=Object.assign({},plan,{[f]:v});save();refresh()};
+  [["n","Sets","",String(plan.n),"numeric"],["work","Work","m:ss",mmss(plan.work),"text"],["speed","Speed","km/h",String(plan.speed),"decimal"],["rest","Recovery","m:ss",mmss(plan.rest),"text"]].forEach(([f,l,u,v,im])=>{
+    const fd=el("div","field");const lb=el("label",null,l+(u?" ("+u+")":""));lb.htmlFor="iv-"+f;const inp=el("input","inp");inp.id="iv-"+f;inp.inputMode=im;inp.value=v;inp.disabled=!!act&&ivt.status!=="done";
+    inp.addEventListener("change",()=>{let n;const raw=inp.value.trim().replace(",",".");
+      if(f==="n"){n=parseInt(raw,10);if(!(n>=1&&n<=30)){toast("Sets: 1 to 30");inp.value=v;return}}
+      else if(f==="speed"){n=parseFloat(raw);if(!(n>0&&n<40)){toast("Speed in km/h, e.g. 16");inp.value=v;return}n=+n.toFixed(1)}
+      else{n=parseRest(raw);if(!(n>0)&&!(f==="rest"&&n===0)){toast("Type the time like 4:00, or 4 for 4 minutes");inp.value=v;return}}
+      setPlan(f,n)});fd.append(lb,inp);g.append(fd)});
+  const tot=IV_READY+plan.n*plan.work+(plan.n-1)*plan.rest;
+  pc.append(g,el("div","muted",plan.n+" × "+mmss(plan.work)+" at "+plan.speed+" km/h"+(plan.rest?", "+mmss(plan.rest)+" easy in between":"")+" · about "+Math.round(tot/60)+" min · ≈ "+(plan.n*plan.work*plan.speed/3600).toFixed(1)+" km fast"));
+  sec.append(pc);
+  // timer
+  const tc=el("div","card iv-timer");tc.id="ivBox";
+  if(act){
+    const top=el("div","iv-top");top.append(el("span","iv-phase"),el("span","iv-left"));top.children[0].id="ivPhase";top.children[1].id="ivLeft";
+    const sub=el("div","iv-sub");sub.id="ivSub";const bar=el("div","iv-bar");const fill=el("b");fill.id="ivFill";bar.append(fill);
+    const dots=el("div","iv-dots");dots.id="ivDots";for(let q=0;q<ivt.plan.n;q++)dots.append(el("i"));
+    const row=el("div","iv-btns");
+    if(ivt.status==="done"){const b=el("button","btn block primary","Close timer");b.type="button";b.addEventListener("click",ivStop);row.append(b)}
+    else{const pb=el("button","btn block"+(ivt.status==="paused"?" primary":""),ivt.status==="paused"?"Resume":"Pause");pb.type="button";pb.addEventListener("click",()=>ivt.status==="paused"?ivResume():ivPause());
+      const sk=el("button","btn block","Skip");sk.type="button";sk.addEventListener("click",ivSkip);
+      const st=el("button","btn block danger-btn",sheet.ivStop?"Tap again":"Stop");st.type="button";st.addEventListener("click",()=>{if(!sheet.ivStop){sheet.ivStop=true;renderSheet();setTimeout(()=>{sheet.ivStop=false;if(sheet.kind==="session")renderSheet()},4000);return}sheet.ivStop=false;ivStop()});
+      row.append(pb,sk,st)}
+    tc.append(top,sub,bar,dots,row);sec.append(tc);setTimeout(drawIv,0);
+  }else{
+    const b=el("button","btn block primary iv-go");b.type="button";b.append(ic("timer","sm"),document.createTextNode("Start interval timer"));
+    b.addEventListener("click",()=>ivStart({wk:c.wk,plan:c.plan,sid:s0.id,dateKey},plan));
+    tc.append(b,el("div","muted","10 s to get ready, then work and recovery with beeps"+(NATIVE?" and notifications, even with the screen locked.":". Keep Awoke open.")+" Each finished interval is logged below."));sec.append(tc)}
+  // log
+  sec.append(secH("Intervals done"));const lc=el("div","card panel iv-log");
+  const h=ivHistory(dateKey);if(h.length)lc.append(el("div","last iv-last",null)),lc.lastChild.append(el("b",null,"Last "+fmt(dateOf(h[0].d),{day:"numeric",month:"short"})+": "),document.createTextNode(fmtIv(h[0].sets)));
+  const sets=(i.iv&&Array.isArray(i.iv.sets)?i.iv.sets:[]).map(z=>z||{v:"",t:""});
+  const list=el("div","iv-rows");
+  sets.forEach((z,j)=>{const r=el("div","iv-row");r.append(el("span","sn",String(j+1)));
+    const v=el("input");v.inputMode="decimal";v.placeholder="km/h";v.value=z.v||"";v.setAttribute("aria-label","Interval "+(j+1)+" speed");
+    const t=el("input");t.inputMode="text";t.placeholder="m:ss";t.value=z.t||"";t.setAttribute("aria-label","Interval "+(j+1)+" time");
+    const x=el("button","x");x.type="button";x.append(ic("close","sm"));x.setAttribute("aria-label","Remove interval "+(j+1));
+    const sv=()=>{const y=inst(c.wk,c.plan,s0.id,true),ss=ivSetsOf(y);if(!ss[j])return;ss[j].v=v.value.trim().replace(",",".");ss[j].t=t.value.trim();y.iv.d=dateKey;save()};
+    v.addEventListener("input",sv);t.addEventListener("input",sv);t.addEventListener("change",()=>{const n=parseRest(t.value);if(n>0){t.value=fmtHold(n);sv()}refresh(true)});v.addEventListener("change",()=>refresh(true));
+    x.addEventListener("click",()=>{const y=inst(c.wk,c.plan,s0.id,true),ss=ivSetsOf(y);ss.splice(j,1);save();refresh()});
+    r.append(el("span","u","km/h"),v,t,x);r.insertBefore(v,r.children[1]);list.append(r)});
+  if(!sets.length)list.append(el("div","muted","Nothing logged yet. The timer fills this in, or add intervals by hand."));
+  const add=el("button","addset");add.type="button";add.append(ic("plus","sm"),document.createTextNode("Add interval"));
+  add.addEventListener("click",()=>{const y=inst(c.wk,c.plan,s0.id,true),ss=ivSetsOf(y),pv=ss[ss.length-1];ss.push({v:pv?pv.v:String(plan.speed),t:pv?pv.t:mmss(plan.work)});y.iv.d=dateKey;save();refresh()});
+  lc.append(list,add);const km=ivKm(sets);if(sets.length)lc.append(el("div","muted",fmtIv(sets)+(km?" · ≈ "+km.toFixed(2)+" km fast":"")));
+  sec.append(lc);return sec}
+function runMode(s0,i){return i.mode||(s0.iv?"int":"dist")}
+function modeSwitch(c,s0,i){const r=el("div","rmode");[["dist","Distance run"],["int","Intervals"]].forEach(([k,l])=>{const b=el("button",runMode(s0,i)===k?"on":"",l);b.type="button";b.setAttribute("aria-pressed",String(runMode(s0,i)===k));
+  b.addEventListener("click",()=>{const x=inst(c.wk,c.plan,s0.id,true);if((s0.iv?"int":"dist")===k)delete x.mode;else x.mode=k;save();refresh()});r.append(b)});return r}
 function runSection(c,s0,i,dateKey){
-  const sec=el("section","sec");sec.append(secH("Run"));
+  if(runMode(s0,i)==="int"){const w=el("div","stack");w.append(modeSwitch(c,s0,i),intervalSection(c,s0,i,dateKey));return w}
+  const sec=el("section","sec");sec.append(modeSwitch(c,s0,i),secH("Run"));
   const r=i.run;
   // goal distance
   const gc=el("div","card panel goal");const gl=el("label",null,"Goal distance");gl.htmlFor="goalKm";
@@ -1460,6 +1591,7 @@ const runbar=el("button","runbar");runbar.id="runbar";runbar.type="button";runba
 runbar.innerHTML='<span class="rb-dot"></span><span id="rbState">Running</span><strong id="rbKm">0.00 km</strong><span id="rbDur">0:00</span><span class="rb-open">Open</span>';
 runbar.addEventListener("click",()=>openSheet({kind:"run"}));document.body.append(runbar);
 if(run){if(run.status==="running"||run.status==="ready")startWatch();syncWake();}
+if(ivt){ivLoop();syncWake()}
 runLoop();
 
 renderMain();runTick();
