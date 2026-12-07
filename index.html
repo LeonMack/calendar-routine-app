@@ -521,7 +521,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=32;
+const BUILD=33;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -622,7 +622,7 @@ function cycleWeek(w){const diff=Math.round((w-CYCLE_START)/(7*864e5));return di
 /* ---------- state (same data as the main app) ---------- */
 function normalize(s){
   const sd=D.skillDefaults,sk=s.skills||{};
-  return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null},
+  return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null,shifts:(s.rot&&Array.isArray(s.rot.shifts))?s.rot.shifts.filter(x=>x&&typeof x.from==="string"&&typeof x.anchor==="string"):[]},
     skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]},
     order:(s.order&&typeof s.order==="object")?s.order:{}}
 }
@@ -651,12 +651,20 @@ const exDone=i=>i.ex?Object.values(i.ex).filter(Boolean).length:0;
 /* ---------- plans ---------- */
 const ROT=["legs","push","pull","core"],ROT_LABEL={legs:"Legs",push:"Push",pull:"Pull",core:"Core"};
 function rotAnchor(){const m=store.rot.anchor&&/^(\d{4})-(\d{2})-(\d{2})$/.exec(store.rot.anchor);return m?new Date(+m[1],m[2]-1,+m[3]):new Date(2026,10,23)}
-function rotAt(date){const diff=Math.round((date-rotAnchor())/864e5);return ROT[((diff%4)+4)%4]}
+/* Rotation changes ("shifts") apply from a date onward, so earlier days keep the session they had. */
+function rotAt(date){const key=keyOf(date);let anc=rotAnchor();let best=null;(store.rot.shifts||[]).forEach(x=>{if(x.from<=key&&(!best||x.from>best.from))best=x});
+  if(best)anc=dateOf(best.anchor);const diff=Math.round((dayStart(date)-anc)/864e5);return ROT[((diff%4)+4)%4]}
+function setRotFrom(date,k){const key=keyOf(date);const sh=(store.rot.shifts||[]).filter(x=>x.from<key);sh.push({from:key,anchor:keyOf(addDays(dayStart(date),-ROT.indexOf(k)))});store.rot.shifts=sh;save()}
+function instHasData(x){return !!(x&&(x.done||(x.ex&&Object.keys(x.ex).length)||(x.log&&Object.keys(x.log).length)||x.run||(x.iv&&Array.isArray(x.iv.sets)&&x.iv.sets.length)||(x.note&&String(x.note).trim())||(x.courses&&Object.keys(x.courses).length)))}
 function sessionsFor(planKey,week){
   const p=PLANS[planKey];if(!p.rotation)return p.sessions.map(expandSession);
   const out=[];
   for(let d=0;d<7;d++){const k=rotAt(addDays(week,d));out.push(Object.assign({},p.templates[k],{id:"c-"+k+"-"+d,day:d}));
     if(k==="pull")out.push(Object.assign({},p.templates.intervals,{id:"c-int-"+d,day:d}))}
+  // a day that already has logged data under an earlier rotation keeps showing that session, so nothing disappears
+  const wkd=store.weeks[keyOf(week)],saved=wkd&&wkd[planKey];
+  if(saved)for(const sid in saved){if(out.some(x=>x.id===sid)||!instHasData(saved[sid]))continue;const m=/^c-(legs|push|pull|core|int)-(\d)$/.exec(sid);if(!m)continue;
+    const tk=m[1]==="int"?"intervals":m[1];if(p.templates[tk])out.push(Object.assign({},p.templates[tk],{id:sid,day:+m[2],kept:true}))}
   return out;
 }
 function expandSession(s){
@@ -977,6 +985,14 @@ function renderSessionSheet(){
   // tips
   if(s.notes&&s.notes.length){const dt=el("details","card tips");const sm=el("summary");const l=el("span",null,"Coach tips");const ch=ic("right","sm");ch.classList.add("chev");sm.append(l,ch);dt.append(sm);const ul=el("ul");s.notes.forEach(n=>ul.append(el("li",null,n)));dt.append(ul);body.append(dt)}
 
+  // rotation: change what this day is, and everything after it follows
+  if(PLANS[c.plan].rotation&&/^c-(legs|push|pull|core)-\d$/.test(s0.id)&&!s0.kept){
+    const rs=el("section","sec");rs.append(secH("Rotation"));const rc=el("div","card panel");const f=el("div","field");const l=el("label",null,"This day is");l.htmlFor="rotDay";
+    const rsel=el("select");rsel.id="rotDay";const cur=/^c-(\w+)-/.exec(s0.id)[1];ROT.forEach(k=>{const o=el("option",null,ROT_LABEL[k]+" day");o.value=k;if(k===cur)o.selected=true;rsel.append(o)});
+    rsel.addEventListener("change",()=>{const k=rsel.value;setRotFrom(date,k);renderMain();openSheet({kind:"session",sid:"c-"+k+"-"+d,week:c.week});
+      const nx=[1,2,3].map(n=>ROT_LABEL[ROT[(ROT.indexOf(k)+n)%4]]).join(" → ");toast(DAYS[d]+" is now "+ROT_LABEL[k]+" day, then "+nx+". Earlier days and logs stay as they were.")});
+    f.append(l,rsel);rc.append(f,el("div","muted","Changing it moves the rotation from this day on. The days after it follow in order (Legs → Push → Pull → Core). Earlier days and everything you logged stay as they are."));rs.append(rc);body.append(rs)}
+  if(s0.kept)body.append(banner("Kept from your earlier rotation:","you logged this before the rotation changed, so it stays on this day."));
   // schedule
   const sc=el("section","sec");sc.append(secH("Day"));const row=el("div","opt-row");
   const sel=el("select");sel.id="shDay";sel.setAttribute("aria-label","Move to day");DAYS.forEach((n,k)=>{const o=el("option",null,n+(k===bd?" (usual)":""));o.value=String(k);if(k===d)o.selected=true;sel.append(o)});
@@ -1172,7 +1188,7 @@ function renderSettings(){
   body.append(s1);
   if(view.plan==="current"){const f=el("div","field");const l=el("label",null,"Today's session in your rotation");l.htmlFor="rotToday";const sel=el("select");sel.id="rotToday";const t=dayStart(new Date());
     ROT.forEach(k=>{const o=el("option",null,ROT_LABEL[k]);o.value=k;if(rotAt(t)===k)o.selected=true;sel.append(o)});
-    sel.addEventListener("change",()=>{store.rot.anchor=keyOf(addDays(t,-ROT.indexOf(sel.value)));save();renderMain();toast("Rotation updated")});f.append(l,sel);body.append(f)}
+    sel.addEventListener("change",()=>{setRotFrom(t,sel.value);renderMain();toast("From today: "+ROT_LABEL[sel.value]+", then the rotation continues. Earlier days stay as they were.")});f.append(l,sel);body.append(f)}
   const f2=el("div","field");const l2=el("label",null,"Rest timer target");l2.htmlFor="restTgt";const s2=el("select");s2.id="restTgt";TARGETS.forEach(v=>{const o=el("option",null,mmss(v));o.value=String(v);if(v===restTarget)o.selected=true;s2.append(o)});
   s2.addEventListener("change",()=>{restTarget=+s2.value;try{localStorage.setItem(LS+"-target",String(restTarget))}catch(e){}drawRest();scheduleRestNotif()});f2.append(l2,s2);body.append(f2);
   body.append(accountSection());

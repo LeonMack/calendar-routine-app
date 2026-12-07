@@ -1,6 +1,6 @@
 // Offline cache for Awoke. On every app change bump VERSION here AND const BUILD in index.html;
 // the app compares BUILD with the copy online and reloads itself when a newer one exists.
-const VERSION = "training-week-v32";
+const VERSION = "training-week-v33";
 const APP_FILES = [
   "./",
   "./index.html",
