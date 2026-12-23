@@ -526,7 +526,15 @@ body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 .today-acts{margin-top:12px}
 .plan-pill{border:0;cursor:pointer;background:var(--surface-2);color:var(--fg)}.plan-pill .ic{width:12px;height:12px}
 .plan-btn{height:38px;padding:0 12px 0 16px;gap:6px;max-width:60vw}.plan-btn span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wk-acts{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px dashed var(--line)}.wk-acts .link{font-size:14px;color:var(--muted)}
+.wk-add{display:flex;align-items:center;gap:8px;width:100%;padding:12px 16px;border:0;background:none;color:var(--muted);font-size:14px;font-weight:600;text-align:left}
+.rows-card .srow+.wk-add{border-top:1px dashed var(--line)}
+.wk-hint{margin-left:auto;font-weight:500;font-size:13px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.add-card{padding:14px;display:grid;gap:10px;border:1.5px dashed var(--line);background:transparent;box-shadow:none}
+.add-card .hint-l{font-size:13px;font-weight:600;color:var(--muted)}
+.add-chips{display:flex;flex-wrap:wrap;gap:8px}
+.add-chip{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:1.5px dashed color-mix(in srgb,var(--c) 55%,var(--line));background:var(--surface);color:var(--fg);font-weight:600;font-size:14px}
+.add-chip.next{border-style:solid;background:color-mix(in srgb,var(--c) 12%,var(--surface))}
+.add-chip .ic{color:var(--c)}
 .plan-card{margin-bottom:10px;overflow:hidden}.plan-card .choice{border:0;background:none}.plan-card.on{border-color:var(--ink)}
 .plan-card.on .rd{border-color:var(--ink)}.plan-card.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
 .plan-act{display:flex;gap:8px;padding:0 16px 14px 50px;flex-wrap:wrap}.plan-act .btn{height:36px;font-size:14px;padding:0 14px}
@@ -578,7 +586,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=38;
+const BUILD=39;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -802,7 +810,26 @@ function dayPlan(p,k,date){const L=p.steps.length,key=keyOf(date),tr=trainedMap(
 function suggest(p,k,date){const d=dayPlan(p,k,date);return {step:d.step,wids:d.all.filter(w=>!d.tr.some(t=>t.wid===w)),rest:!d.all.length&&!d.tr.length&&(d.step>=0||!!d.o)}}
 function setGuide(k,date,w,keep){store.guide=store.guide||{};store.guide[k]=store.guide[k]||{};store.guide[k][keyOf(date)]={w:w.slice(),keep:!!keep};save()}
 function clearGuide(k,date){if(store.guide&&store.guide[k])delete store.guide[k][keyOf(date)];save()}
-function profSessions(k,week){const p=profOf(k),out=realSessions(k,week);if(!p)return out;
+/* sessions you logged under other plans, by date (lower-case titles), so the hint follows them too */
+let otherMemo={};
+function otherTitles(k){const st=store.updatedAt+"|"+k;if(otherMemo.st===st)return otherMemo.map;const map={};
+  for(const wk in store.weeks)for(const pk in store.weeks[wk]){if(pk===k)continue;const pl=store.weeks[wk][pk];
+    for(const sid in pl){const i=pl[sid];if(!instHasData(i))continue;let t=i.def&&i.def.title,d=typeof i.day==="number"?i.day:null;
+      if(!t){const m=/^c-(legs|push|pull|core|int)-(\d)$/.exec(sid);if(m){const tk=m[1]==="int"?"intervals":m[1];t=i.alt&&tk==="legs"?PLANS.current.templates.legs.alt.title:PLANS.current.templates[tk].title;if(d==null)d=+m[2]}
+        else{const ns=D.newSessions.find(x=>x.id===sid);if(ns){t=ns.title;if(d==null)d=ns.day}}}
+      if(d==null){const m=/-(\d)$/.exec(sid);d=m?+m[1]:0}
+      if(t){const key=keyOf(addDays(dateOf(wk),d));(map[key]=map[key]||[]).push(String(t).toLowerCase())}}}
+  otherMemo={st,map};return map}
+/* your own plans add nothing by themselves: a day only has what you add to it. The plan is a hint. */
+function planHint(p,k,date){if(!p||!p.steps.length)return [];const ok=st=>(st||[]).filter(w=>workOf(p,w));
+  if(p.mode==="week")return ok(p.steps[(date.getDay()+6)%7]);
+  const map=trainedMap(k),om=otherTitles(k),L=p.steps.length;let x=dayStart(date),from=0;
+  const stepOfW=wid=>p.steps.findIndex(s=>s.indexOf(wid)>=0),byTitle=t=>{const w=p.work.find(w=>(w.title||"").toLowerCase()===t);return w?stepOfW(w.id):-1};
+  outer:for(let n=0;n<120;n++,x=addDays(x,-1)){const key=keyOf(x),tr=map[key]||[];for(let j=tr.length-1;j>=0;j--){const st=stepOfW(tr[j].wid);if(st>=0){from=st+1;break outer}}
+    const ot=om[key]||[];for(let j=ot.length-1;j>=0;j--){const st=byTitle(ot[j]);if(st>=0){from=st+1;break outer}}}
+  for(let n=0;n<L;n++){const w=ok(p.steps[(from+n)%L]);if(w.length)return w}return []}
+function profSessions(k,week){return realSessions(k,week)}
+function profSessionsOld(k,week){const p=profOf(k),out=realSessions(k,week);if(!p)return out;
   const today=keyOf(dayStart(new Date()));
   for(let d=0;d<7;d++){const date=addDays(week,d);if(keyOf(date)<today)continue;
     suggest(p,k,date).wids.forEach(wid=>{const w=workOf(p,wid);out.push(expandSession(Object.assign({},w,{id:"g-"+wid+"-"+d,day:d,wid,ghost:true})))})}
@@ -936,15 +963,15 @@ function renderToday(m){
   $("tbEyebrow").textContent="";$("tbEyebrow").append(brandEl(),document.createTextNode(" · "+fmt(today,{day:"numeric",month:"long"})));
   const list=daySessions(c,d);
   const counted=list.filter(s=>s.type!=="rest"&&!s.optional),done=counted.filter(s=>pinst(c,s).done).length;
-  const prof=profOf(view.plan),sug=prof?suggest(prof,view.plan,today):null;
+  const prof=profOf(view.plan),hint=prof?planHint(prof,view.plan,today):[];
   // hero
   const hero=el("div","card hero");const rw=el("div","ring-wrap");const R=30,C=2*Math.PI*R,frac=counted.length?done/counted.length:0;
   rw.innerHTML='<svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="'+R+'" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="36" cy="36" r="'+R+'" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+(C*frac).toFixed(1)+' '+C.toFixed(1)+'"/></svg>';
   rw.append(el("span","num",counted.length?done+"/"+counted.length:"–"));hero.append(rw);
   const ht=el("div");
   const restDay=!counted.length;
-  ht.append(el("h3",null,restDay?(prof&&!sug.rest?"Free day":"Rest day"):(done===counted.length?"All done today":(counted.length-done)+(counted.length-done===1?" session":" sessions")+" to go")));
-  ht.append(el("div","muted",restDay?(prof&&!sug.rest?"Pick something to train, or take it easy.":"Recover, sleep well, eat enough."):(prof&&list.some(s=>s.ghost)?"Faded = suggested by your plan. Tap to train it, or pick something else.":"Tap a session to see the plan and log your sets.")));
+  ht.append(el("h3",null,restDay?(prof?"Nothing added yet":"Rest day"):(done===counted.length?"All done today":(counted.length-done)+(counted.length-done===1?" session":" sessions")+" to go")));
+  ht.append(el("div","muted",restDay?(prof?"Add what you're training today, or rest.":"Recover, sleep well, eat enough."):"Tap a session to see the plan and log your sets."));
   const chips=el("div","chips");const cw=cycleWeek(c.week);
   const pb=el("button","pill plan-pill");pb.type="button";pb.append(document.createTextNode(planLabel(view.plan)));const pc=ic("right","sm");pb.append(pc);pb.addEventListener("click",()=>openSheet({kind:"plans"}));chips.append(pb);
   if(view.plan==="new"&&cw){const p=el("span","pill"+(cw===4?" c t-skill":""),cw===4?"Easy week":"Week "+cw+" of 4");chips.append(p)}
@@ -954,22 +981,15 @@ function renderToday(m){
   // sessions
   const sec=el("section","sec");const h=el("div","sec-h");h.append(el("h2",null,"Today's sessions"));sec.append(h);
   const bl=el("div","big-list");
-  if(!list.length){if(prof&&sug.rest)bl.append(emptyCard("rest","Rest day in your plan","Recover. Feel like training anyway? Pick something below."));
-    else if(prof)bl.append(emptyCard("rest",prof.steps.length?"Nothing suggested":"Your plan has no days yet",prof.steps.length?"Pick what you want to train below.":"Open the plan to add workouts and a schedule."));
-    else bl.append(emptyCard("rest","Nothing planned","Enjoy the day off."))}
+  if(!list.length&&!prof)bl.append(emptyCard("rest","Nothing planned","Enjoy the day off."));
   list.forEach(s=>{const card=el("div","card"+(s.ghost?" ghost-card":""));card.append(srow(s,c,d,{big:true}));bl.append(card)});
   sec.append(bl);
-  if(prof){const r=el("div","opt-row today-acts");const b=el("button","btn");b.type="button";b.append(ic("plus","sm"),document.createTextNode(list.some(s=>!s.ghost)?"Add another session":"Train something else"));
-    b.addEventListener("click",()=>openSheet({kind:"pick",plan:view.plan,date:keyOf(today)}));r.append(b);
-    if(prof.mode==="cycle"&&prof.steps.length&&!list.some(s=>!s.ghost)&&(list.length||sug.rest)){const sk=el("button","btn",sug.rest?"Skip rest day":"Skip to next day");sk.type="button";sk.addEventListener("click",()=>{skipToday(view.plan,today);renderMain();toast("Today now suggests the next day in your cycle.")});r.append(sk)}
-    if(prof.steps.length){const g=el("button","btn");g.type="button";g.append(ic("calendarMove","sm"),document.createTextNode("Change today"));g.addEventListener("click",()=>openSheet({kind:"guide",plan:view.plan,date:keyOf(today)}));r.append(g)}
-    if(!prof.steps.length){const e=el("button","btn tint","Set up plan");e.type="button";e.addEventListener("click",()=>openSheet({kind:"plan",id:prof.id}));r.append(e)}
-    sec.append(r)}
+  if(prof)sec.append(addCard(prof,view.plan,today,!list.length));
   m.append(sec);
   // tomorrow
   const tmw=addDays(today,1),c2=ctxFor(monday(tmw)),d2=(tmw.getDay()+6)%7,l2=daySessions(c2,d2);
   const sec2=el("section","sec");const h2=el("div","sec-h");h2.append(el("h2",null,"Tomorrow · "+fmt(tmw,{weekday:"long"})));sec2.append(h2);
-  const rc=el("div","card rows-card");if(!l2.length)rc.append(el("div","free muted","Nothing planned"));l2.forEach(s=>rc.append(srow(s,c2,d2)));
+  const rc=el("div","card rows-card");if(!l2.length)rc.append(el("div","free muted",profOf(view.plan)?"Nothing added yet":"Nothing planned"));l2.forEach(s=>rc.append(srow(s,c2,d2)));
   if(!l2.length)rc.firstChild.style.padding="14px 16px";
   sec2.append(rc);m.append(sec2);
 }
@@ -1001,10 +1021,11 @@ function renderWeek(m){
     const sec=el("section","wday"+(keyOf(date)===today?" today":""));
     const h=el("div","wday-h");h.append(el("span","dn",DAYS[d]),el("span","dd",fmt(date,{day:"numeric",month:"short"})));if(keyOf(date)===today)h.append(el("span","pill ink","Today"));
     sec.append(h);
-    const rc=el("div","card rows-card");const pr0=profOf(c.plan),rst=pr0&&keyOf(date)>=today&&suggest(pr0,c.plan,date).rest;
-    if(!list.length)rc.append(el("div","free",rst?"Rest day":"Nothing planned"));list.forEach(s=>rc.append(srow(s,c,d,{drag:true})));
-    if(pr0&&keyOf(date)>=today){const wr=el("div","wk-acts");const a=el("button","link","+ Pick a session");a.type="button";a.addEventListener("click",()=>openSheet({kind:"pick",plan:c.plan,date:keyOf(date)}));
-      const g=el("button","link","Change day");g.type="button";g.addEventListener("click",()=>openSheet({kind:"guide",plan:c.plan,date:keyOf(date)}));wr.append(a,g);rc.append(wr)}
+    const rc=el("div","card rows-card");const pr0=profOf(c.plan);
+    if(!list.length&&!pr0)rc.append(el("div","free","Nothing planned"));list.forEach(s=>rc.append(srow(s,c,d,{drag:true})));
+    if(pr0){const wr=el("button","wk-add");wr.type="button";wr.append(ic("plus","sm"),el("span",null,list.length?"Add another":"Add session"));
+      const hn=keyOf(date)>=today?planHint(pr0,c.plan,date):[];if(hn.length&&!list.length)wr.append(el("span","wk-hint","Plan: "+hn.map(w=>workOf(pr0,w).title).join(" + ")));
+      wr.addEventListener("click",()=>openSheet({kind:"pick",plan:c.plan,date:keyOf(date)}));rc.append(wr)}
     sec.append(rc);
     sec.addEventListener("dragover",e=>{e.preventDefault();sec.classList.add("over")});
     sec.addEventListener("dragleave",e=>{if(!sec.contains(e.relatedTarget))sec.classList.remove("over")});
@@ -1248,13 +1269,13 @@ function renderPlanEditor(){
   aw.addEventListener("click",()=>{const w={id:uid(),title:"Workout "+(p.work.length+1),type:"lift",dur:60,notes:[],blocks:[{h:"Exercises",items:[]}]};p.work.push(w);cardOpen.set("pw|"+p.id+"|"+w.id,true);sv();renderPlanEditor()});
   ws.append(aw);body.append(ws);
   // schedule
-  const sc=el("section","sec");sc.append(secH("Schedule"));
+  const sc=el("section","sec");sc.append(secH("Order (only a guide)"));
   const seg=el("div","seg");[["cycle","Cycle"],["week","Weekly"]].forEach(([m,n])=>{const b=el("button",null,n);b.type="button";b.setAttribute("aria-pressed",String(p.mode===m));
     b.addEventListener("click",()=>{if(p.mode===m)return;p.mode=m;if(m==="week"){while(p.steps.length<7)p.steps.push([]);if(p.steps.length>7)p.steps=p.steps.slice(0,7)}else{p.reset={from:keyOf(dayStart(new Date())),step:0}}sv();renderPlanEditor()});seg.append(b)});
-  sc.append(seg,el("div","muted",p.mode==="cycle"?"The days repeat in order and follow what you actually train: skip a day or shift your sleep, and the plan waits for you. A day with no workouts is a rest day.":"Workouts are suggested on fixed weekdays."));
-  const L=p.steps.length,today=dayStart(new Date()),nowStep=p.mode==="cycle"&&L?suggest(p,k,today).step:-1;
+  sc.append(seg,el("div","muted",p.mode==="cycle"?"The order you usually train in. Nothing is put in your calendar: when you add a session, the next one in this order is highlighted as a suggestion. A day with no workouts is a rest day.":"Which workout you usually do on each weekday. Shown as a suggestion when you add a session; nothing is put in your calendar."));
+  const L=p.steps.length,today=dayStart(new Date()),nowStep=(()=>{if(p.mode!=="cycle"||!L)return -1;const h=planHint(p,k,today);return h.length?p.steps.findIndex(st=>st.indexOf(h[0])>=0):-1})();
   p.steps.forEach((st,si)=>{const row=el("div","card pe-step"+(si===nowStep?" now":""));
-    const h=el("div","pe-sh");h.append(el("strong",null,p.mode==="week"?DAYS[si]:"Day "+(si+1)));if(si===nowStep)h.append(el("span","pill ink","Today"));
+    const h=el("div","pe-sh");h.append(el("strong",null,p.mode==="week"?DAYS[si]:"Day "+(si+1)));if(si===nowStep)h.append(el("span","pill c","Next"));
     if(p.mode==="cycle"){const x=el("button","icon-btn sm");x.type="button";x.setAttribute("aria-label","Remove day "+(si+1));x.append(ic("close","sm"));
       x.addEventListener("click",()=>{p.steps.splice(si,1);if(p.reset)p.reset.step=Math.min(p.reset.step,Math.max(0,p.steps.length-1));sv();renderPlanEditor()});h.append(x)}
     row.append(h);const chips=el("div","pe-chips");
@@ -1267,7 +1288,7 @@ function renderPlanEditor(){
     if(p.work.length)chips.append(add);row.append(chips);sc.append(row)});
   if(p.mode==="cycle"){const r=el("div","opt-row");const ad=el("button","btn");ad.type="button";ad.append(ic("plus","sm"),document.createTextNode("Add day"));
     ad.addEventListener("click",()=>{p.steps.push([]);if(!p.reset)p.reset={from:keyOf(today),step:0};sv();renderPlanEditor()});r.append(ad);sc.append(r);
-    if(L){const f2=el("div","field");const l2=el("label",null,"Today is");l2.htmlFor="pToday";const s2=el("select");s2.id="pToday";
+    if(false){const f2=el("div","field");const l2=el("label",null,"Today is");l2.htmlFor="pToday";const s2=el("select");s2.id="pToday";
       p.steps.forEach((st,si)=>{const o=el("option",null,"Day "+(si+1)+" · "+(st.map(w=>(workOf(p,w)||{}).title).filter(Boolean).join(" + ")||"Rest"));o.value=String(si);if(si===nowStep)o.selected=true;s2.append(o)});
       s2.addEventListener("change",()=>{p.reset={from:keyOf(today),step:+s2.value};if(store.skip&&store.skip[k])delete store.skip[k][keyOf(today)];sv();renderPlanEditor();toast("Today's suggestion updated. The days after follow on.")});
       f2.append(l2,s2);sc.append(f2)}}
@@ -1295,14 +1316,25 @@ function renderExPick(){
   q.addEventListener("input",draw);q.addEventListener("keydown",e=>{if(e.key==="Enter"&&q.value.trim()){const hit=lib.find(x=>x.n.toLowerCase()===q.value.trim().toLowerCase());pick(hit?hit.n:q.value,hit&&hit.t)}});draw();
   const f=$("shFoot");f.hidden=false;const bk=el("button","btn block","Back");bk.type="button";bk.addEventListener("click",()=>openSheet(sheet.back));f.append(bk);
 }
+/* the "add" card on Today: your plan's workouts as quick picks, the usual next one highlighted */
+function addCard(p,k,date,empty){const c=el("div","card add-card");const hint=planHint(p,k,date);
+  c.append(el("div","hint-l",empty?(hint.length?"Add today's session · your plan suggests "+hint.map(w=>workOf(p,w).title).join(" + "):"Add today's session"):"Add another session"));
+  const ch=el("div","add-chips");
+  const ordered=hint.concat(p.work.map(w=>w.id).filter(id=>hint.indexOf(id)<0));
+  ordered.slice(0,empty?8:4).forEach(id=>{const w=workOf(p,id);if(!w)return;const b=el("button","add-chip t-"+(w.type||"lift")+(hint.indexOf(id)>=0?" next":""));b.type="button";b.append(ic("plus","sm"),document.createTextNode(w.title||"Workout"));
+    b.addEventListener("click",()=>{const o=startWorkout(k,id,date);renderMain();openSheet({kind:"session",sid:o.sid,week:o.week,plan:k});toast((w.title||"Workout")+" added to "+(keyOf(date)===keyOf(dayStart(new Date()))?"today":fmt(date,{weekday:"long"})))});ch.append(b)});
+  const more=el("button","add-chip");more.type="button";more.append(document.createTextNode(p.work.length>(empty?8:4)?"More…":"Own session…"));more.addEventListener("click",()=>openSheet({kind:"pick",plan:k,date:keyOf(date)}));ch.append(more);
+  if(!p.work.length){c.append(el("div","muted","Your plan has no workouts yet."));const e=el("button","btn tint","Set up plan");e.type="button";e.addEventListener("click",()=>openSheet({kind:"plan",id:p.id}));c.append(e);return c}
+  c.append(ch);return c}
 /* choose what to train on a day: any workout of the active plan, or your own */
 function renderPickSheet(){
   const k=sheet.plan,p=profOf(k),date=dateOf(sheet.date);if(!p){closeSheet();return}
   sheetEl.className="sheet open";sheetHead(fmt(date,{weekday:"long",day:"numeric",month:"short"}));const body=$("shBody");body.innerHTML="";
-  body.append(el("div","muted","Pick what you're training. The plan carries on from whatever you choose."));
-  const sec=el("section","sec");sec.append(secH(p.name));const rc=el("div","card rows-card");
+  body.append(el("div","muted","Add what you're training on this day. Your plan is only a guide: add anything, any day."));
+  const sec=el("section","sec");sec.append(secH(p.name));const rc=el("div","card rows-card");const hint=planHint(p,k,date);
   p.work.forEach(w=>{const r=el("button","ex-row big t-"+(w.type||"lift"));r.type="button";const t=el("span","tile");t.append(ic(TYPE_ICON[w.type]||"lift"));
     const cnt=(w.blocks||[]).reduce((a,b)=>a+b.items.length,0);const tx=el("span","pe-tx");tx.append(el("strong",null,w.title||"Workout"),el("span","muted",(TYPE[w.type]||"")+(cnt?" · "+cnt+(cnt===1?" exercise":" exercises"):"")));r.append(t,tx);
+    if(hint.indexOf(w.id)>=0)r.append(el("span","pill c","Plan suggests"));
     r.addEventListener("click",()=>{const o=startWorkout(k,w.id,date);renderMain();openSheet({kind:"session",sid:o.sid,week:o.week,plan:k})});rc.append(r)});
   if(!p.work.length)rc.append(el("div","free muted","This plan has no workouts yet."));
   sec.append(rc);body.append(sec);
