@@ -1,6 +1,6 @@
 // Offline cache for Awoke. On every app change bump VERSION here AND const BUILD in index.html;
 // the app compares BUILD with the copy online and reloads itself when a newer one exists.
-const VERSION = "training-week-v35";
+const VERSION = "training-week-v36";
 const IMG_CACHE = "awoke-ex-img"; // exercise photos: kept across versions
 const APP_FILES = [
   "./",

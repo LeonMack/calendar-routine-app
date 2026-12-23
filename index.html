@@ -526,7 +526,7 @@ body.has-run .restbar{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 .today-acts{margin-top:12px}
 .plan-pill{border:0;cursor:pointer;background:var(--surface-2);color:var(--fg)}.plan-pill .ic{width:12px;height:12px}
 .plan-btn{height:38px;padding:0 12px 0 16px;gap:6px;max-width:60vw}.plan-btn span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wk-pick{display:block;padding:10px 16px;font-size:14px;color:var(--muted);border-top:1px dashed var(--line);width:100%;text-align:left}
+.wk-acts{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px dashed var(--line)}.wk-acts .link{font-size:14px;color:var(--muted)}
 .plan-card{margin-bottom:10px;overflow:hidden}.plan-card .choice{border:0;background:none}.plan-card.on{border-color:var(--ink)}
 .plan-card.on .rd{border-color:var(--ink)}.plan-card.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ink)}
 .plan-act{display:flex;gap:8px;padding:0 16px 14px 50px;flex-wrap:wrap}.plan-act .btn{height:36px;font-size:14px;padding:0 14px}
@@ -578,7 +578,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=35;
+const BUILD=36;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -682,7 +682,7 @@ function normalize(s){
   return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null,shifts:(s.rot&&Array.isArray(s.rot.shifts))?s.rot.shifts.filter(x=>x&&typeof x.from==="string"&&typeof x.anchor==="string"):[]},
     skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]},
     order:(s.order&&typeof s.order==="object")?s.order:{},
-    profiles:Array.isArray(s.profiles)?s.profiles.map(normProfile).filter(Boolean):[],skip:(s.skip&&typeof s.skip==="object")?s.skip:{},lib:Array.isArray(s.lib)?s.lib.filter(x=>typeof x==="string"):[]}
+    profiles:Array.isArray(s.profiles)?s.profiles.map(normProfile).filter(Boolean):[],skip:(s.skip&&typeof s.skip==="object")?s.skip:{},lib:Array.isArray(s.lib)?s.lib.filter(x=>typeof x==="string"):[],guide:(s.guide&&typeof s.guide==="object")?s.guide:{}}
 }
 let store=normalize({});
 try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s&&s.weeks)store=normalize(s)}catch(e){}
@@ -785,15 +785,23 @@ function cyclePtr(p,k,date){const L=p.steps.length;if(!L)return 0;const map=trai
   let x=dateOf(p.reset?p.reset.from:p.start),ptr=p.reset?p.reset.step%L:0;if(keyOf(x)>end)return ptr;
   for(let n=0;n<1500&&keyOf(x)<end;n++,x=addDays(x,1)){const key=keyOf(x),eff=(ptr+skipN(k,key))%L,tr=map[key];
     let st=-1;if(tr)for(let j=tr.length-1;j>=0&&st<0;j--)st=p.steps.findIndex(s=>s.indexOf(tr[j].wid)>=0);
-    if(st>=0)ptr=(st+1)%L;else if(tr&&tr.length)ptr=eff;else if(!p.steps[eff].length||key>=today)ptr=(eff+1)%L;else ptr=eff}
+    const o=guideOf(k,key);
+    if(st>=0)ptr=(st+1)%L;else if(tr&&tr.length)ptr=eff;
+    else if(o&&!o.keep){if(!o.w.length)ptr=eff;else{let s2=-1;for(let j=o.w.length-1;j>=0&&s2<0;j--)s2=p.steps.findIndex(s=>s.indexOf(o.w[j])>=0);ptr=s2>=0?(s2+1)%L:eff}}
+    else if(!p.steps[eff].length||key>=today)ptr=(eff+1)%L;else ptr=eff}
   return ptr}
 /* what the plan suggests for a date: {step, wids, rest} */
-function suggest(p,k,date){const L=p.steps.length;if(!L)return {step:-1,wids:[],rest:false};const key=keyOf(date),tr=trainedMap(k)[key]||[];
-  let step;if(p.mode==="week")step=(date.getDay()+6)%7;
-  else{step=-1;for(let j=tr.length-1;j>=0&&step<0;j--)step=p.steps.findIndex(s=>s.indexOf(tr[j].wid)>=0);
-    if(step<0){if(tr.length)return {step:-1,wids:[],rest:false};step=(cyclePtr(p,k,date)+skipN(k,key))%L}}
-  const all=p.steps[step]||[],wids=all.filter(w=>!tr.some(t=>t.wid===w)&&workOf(p,w));
-  return {step,wids,rest:!all.length&&!tr.length}}
+/* a day's guidance can be changed for that day only (store.guide[plan][date] = {w:[workouts], keep}).
+   keep:false (replace/remove) — in a cycle the days after continue from it; keep:true (switch) — they don't. */
+function guideOf(k,key){const g=store.guide&&store.guide[k];return g&&g[key]&&Array.isArray(g[key].w)?g[key]:null}
+function dayPlan(p,k,date){const L=p.steps.length,key=keyOf(date),tr=trainedMap(k)[key]||[],o=guideOf(k,key);if(!L&&!o)return {step:-1,all:[],tr};
+  let step=-1;if(p.mode==="week")step=(date.getDay()+6)%7;
+  else if(L){for(let j=tr.length-1;j>=0&&step<0;j--)step=p.steps.findIndex(s=>s.indexOf(tr[j].wid)>=0);
+    if(step<0){if(tr.length&&!o)return {step:-1,all:[],tr};step=(cyclePtr(p,k,date)+skipN(k,key))%L}}
+  return {step,all:(o?o.w:p.steps[step]||[]).filter(w=>workOf(p,w)),tr,o}}
+function suggest(p,k,date){const d=dayPlan(p,k,date);return {step:d.step,wids:d.all.filter(w=>!d.tr.some(t=>t.wid===w)),rest:!d.all.length&&!d.tr.length&&(d.step>=0||!!d.o)}}
+function setGuide(k,date,w,keep){store.guide=store.guide||{};store.guide[k]=store.guide[k]||{};store.guide[k][keyOf(date)]={w:w.slice(),keep:!!keep};save()}
+function clearGuide(k,date){if(store.guide&&store.guide[k])delete store.guide[k][keyOf(date)];save()}
 function profSessions(k,week){const p=profOf(k),out=realSessions(k,week);if(!p)return out;
   const today=keyOf(dayStart(new Date()));
   for(let d=0;d<7;d++){const date=addDays(week,d);if(keyOf(date)<today)continue;
@@ -951,6 +959,7 @@ function renderToday(m){
   if(prof){const r=el("div","opt-row today-acts");const b=el("button","btn");b.type="button";b.append(ic("plus","sm"),document.createTextNode(list.some(s=>!s.ghost)?"Add another session":"Train something else"));
     b.addEventListener("click",()=>openSheet({kind:"pick",plan:view.plan,date:keyOf(today)}));r.append(b);
     if(prof.mode==="cycle"&&prof.steps.length&&!list.some(s=>!s.ghost)&&(list.length||sug.rest)){const sk=el("button","btn",sug.rest?"Skip rest day":"Skip to next day");sk.type="button";sk.addEventListener("click",()=>{skipToday(view.plan,today);renderMain();toast("Today now suggests the next day in your cycle.")});r.append(sk)}
+    if(prof.steps.length){const g=el("button","btn");g.type="button";g.append(ic("calendarMove","sm"),document.createTextNode("Change today"));g.addEventListener("click",()=>openSheet({kind:"guide",plan:view.plan,date:keyOf(today)}));r.append(g)}
     if(!prof.steps.length){const e=el("button","btn tint","Set up plan");e.type="button";e.addEventListener("click",()=>openSheet({kind:"plan",id:prof.id}));r.append(e)}
     sec.append(r)}
   m.append(sec);
@@ -991,7 +1000,8 @@ function renderWeek(m){
     sec.append(h);
     const rc=el("div","card rows-card");const pr0=profOf(c.plan),rst=pr0&&keyOf(date)>=today&&suggest(pr0,c.plan,date).rest;
     if(!list.length)rc.append(el("div","free",rst?"Rest day":"Nothing planned"));list.forEach(s=>rc.append(srow(s,c,d,{drag:true})));
-    if(pr0&&keyOf(date)>=today){const a=el("button","link wk-pick","+ Pick a session");a.type="button";a.addEventListener("click",()=>openSheet({kind:"pick",plan:c.plan,date:keyOf(date)}));rc.append(a)}
+    if(pr0&&keyOf(date)>=today){const wr=el("div","wk-acts");const a=el("button","link","+ Pick a session");a.type="button";a.addEventListener("click",()=>openSheet({kind:"pick",plan:c.plan,date:keyOf(date)}));
+      const g=el("button","link","Change day");g.type="button";g.addEventListener("click",()=>openSheet({kind:"guide",plan:c.plan,date:keyOf(date)}));wr.append(a,g);rc.append(wr)}
     sec.append(rc);
     sec.addEventListener("dragover",e=>{e.preventDefault();sec.classList.add("over")});
     sec.addEventListener("dragleave",e=>{if(!sec.contains(e.relatedTarget))sec.classList.remove("over")});
@@ -1096,7 +1106,7 @@ scrim.addEventListener("click",closeSheet);document.addEventListener("keydown",e
 function sheetHead(title){const h=$("shHead");h.innerHTML="";const b=el("button","icon-btn");b.type="button";b.id="shClose";b.setAttribute("aria-label","Close");b.append(ic("close"));b.addEventListener("click",closeSheet);h.append(b,el("span","sh-t",title||""),el("span",null,""));h.lastChild.style.width="40px"}
 function renderSheet(){
   $("shFoot").innerHTML="";$("shFoot").hidden=true;
-  if(sheet.kind==="session")renderSessionSheet();else if(sheet.kind==="skill")renderSkillSheet();else if(sheet.kind==="settings")renderSettings();else if(sheet.kind==="run")renderRunSheet();else if(sheet.kind==="plans")renderPlansSheet();else if(sheet.kind==="plan")renderPlanEditor();else if(sheet.kind==="expick")renderExPick();else if(sheet.kind==="pick")renderPickSheet();
+  if(sheet.kind==="session")renderSessionSheet();else if(sheet.kind==="skill")renderSkillSheet();else if(sheet.kind==="settings")renderSettings();else if(sheet.kind==="run")renderRunSheet();else if(sheet.kind==="plans")renderPlansSheet();else if(sheet.kind==="plan")renderPlanEditor();else if(sheet.kind==="expick")renderExPick();else if(sheet.kind==="pick")renderPickSheet();else if(sheet.kind==="guide")renderGuideSheet();
 }
 
 function renderSessionSheet(){
@@ -1309,10 +1319,44 @@ function renderGhostSheet(c,s0,d,date){
   const p=profOf(c.plan),isToday=keyOf(date)===keyOf(dayStart(new Date()));
   const r=el("div","opt-row");const other=el("button","btn");other.type="button";other.append(ic("swap","sm"),document.createTextNode("Train something else"));
   other.addEventListener("click",()=>openSheet({kind:"pick",plan:c.plan,date:keyOf(date)}));r.append(other);
+  const chg=el("button","btn");chg.type="button";chg.append(ic("calendarMove","sm"),document.createTextNode("Change this day"));chg.addEventListener("click",()=>openSheet({kind:"guide",plan:c.plan,date:keyOf(date)}));r.append(chg);
   if(p&&p.mode==="cycle"&&isToday){const sk=el("button","btn","Skip to next day");sk.type="button";sk.addEventListener("click",()=>{skipToday(c.plan,date);renderMain();closeSheet();toast("Skipped. Today now suggests the next day in your cycle.")});r.append(sk)}
   body.append(r);
   const f=$("shFoot");f.hidden=false;const b=el("button","btn block primary");b.type="button";b.append(ic("check"),document.createTextNode("Train this"));
   b.addEventListener("click",()=>{const o=startWorkout(c.plan,s0.wid,date);renderMain();openSheet({kind:"session",sid:o.sid,week:o.week,plan:c.plan});toast(s.title+" started")});f.append(b);
+}
+/* change one day's guidance: remove, add, replace, switch with another day, or reset */
+function renderGuideSheet(){
+  const k=sheet.plan,p=profOf(k),date=dateOf(sheet.date);if(!p){closeSheet();return}
+  sheetEl.className="sheet open";sheetHead(fmt(date,{weekday:"long",day:"numeric",month:"short"}));const body=$("shBody");body.innerHTML="";
+  const dp=dayPlan(p,k,date),cur=dp.all.slice(),cyc=p.mode==="cycle";
+  const after=()=>{renderMain();renderGuideSheet()};
+  const change=w=>{setGuide(k,date,w,false);after()};
+  body.append(el("div","muted","Guidance for this day only. Your plan itself stays the same."+(cyc?" In your cycle, the days after continue from what you set here.":"")));
+  const sec=el("section","sec");sec.append(secH("Suggested on this day"));const rc=el("div","card rows-card");
+  if(!cur.length)rc.append(el("div","free muted","Rest day"));
+  cur.forEach((wid,j)=>{const w=workOf(p,wid);const r=el("div","ex-row big t-"+(w.type||"lift"));const t=el("span","tile");t.append(ic(TYPE_ICON[w.type]||"lift"));
+    const tx=el("span","pe-tx");tx.append(el("strong",null,w.title||"Workout"));const x=el("button","icon-btn sm");x.type="button";x.setAttribute("aria-label","Remove "+w.title+" from this day");x.append(ic("close","sm"));
+    x.addEventListener("click",()=>{const n=cur.slice();n.splice(j,1);change(n);toast(w.title+" removed from this day")});r.append(t,tx,x);rc.append(r)});
+  sec.append(rc);body.append(sec);
+  // replace / add
+  const f1=el("div","field");const l1=el("label",null,cur.length?"Replace with":"Add a workout");l1.htmlFor="gRep";const s1=el("select");s1.id="gRep";const o0=el("option",null,"Choose a workout…");o0.value="";s1.append(o0);
+  p.work.forEach(w=>{const o=el("option",null,w.title||"Workout");o.value=w.id;s1.append(o)});
+  s1.addEventListener("change",()=>{if(!s1.value)return;const w=workOf(p,s1.value);const st=cyc?p.steps.find(x=>x.indexOf(s1.value)>=0):null;change(st&&st.length>1?st.slice():[s1.value]);toast("This day is now "+w.title+(cyc?". The days after follow on.":""))});f1.append(l1,s1);body.append(f1);
+  if(cur.length){const f3=el("div","field");const l3=el("label",null,"Also do on this day");l3.htmlFor="gAdd";const s3=el("select");s3.id="gAdd";const z=el("option",null,"Add a workout…");z.value="";s3.append(z);
+    p.work.filter(w=>cur.indexOf(w.id)<0).forEach(w=>{const o=el("option",null,w.title||"Workout");o.value=w.id;s3.append(o)});
+    s3.addEventListener("change",()=>{if(!s3.value)return;change(cur.concat([s3.value]));toast((workOf(p,s3.value)||{}).title+" added")});f3.append(l3,s3);body.append(f3)}
+  // switch with another day
+  const f2=el("div","field");const l2=el("label",null,"Switch with another day");l2.htmlFor="gSw";const s2=el("select");s2.id="gSw";const z2=el("option",null,"Choose a day…");z2.value="";s2.append(z2);
+  const t0=dayStart(new Date());for(let n=0;n<14;n++){const dd=addDays(t0,n);if(keyOf(dd)===keyOf(date))continue;const ap=dayPlan(p,k,dd).all;
+    const o=el("option",null,fmt(dd,{weekday:"short",day:"numeric",month:"short"})+" · "+(ap.map(w=>(workOf(p,w)||{}).title).join(" + ")||"Rest"));o.value=keyOf(dd);s2.append(o)}
+  s2.addEventListener("change",()=>{if(!s2.value)return;const od=dateOf(s2.value),other=dayPlan(p,k,od).all.slice();setGuide(k,date,other,true);setGuide(k,od,cur,true);after();toast("Switched with "+fmt(od,{weekday:"long"}))});
+  f2.append(l2,s2);body.append(f2);
+  const r=el("div","opt-row");
+  if(cur.length){const rd=el("button","btn","Make it a rest day");rd.type="button";rd.addEventListener("click",()=>{change([]);toast("Rest day"+(cyc?". Your cycle picks up again tomorrow.":""))});r.append(rd)}
+  if(dp.o){const rs=el("button","btn","Back to the plan");rs.type="button";rs.addEventListener("click",()=>{clearGuide(k,date);after();toast("Back to what the plan suggests")});r.append(rs)}
+  body.append(r);
+  const f=$("shFoot");f.hidden=false;const dn=el("button","btn block primary","Done");dn.type="button";dn.addEventListener("click",closeSheet);f.append(dn);
 }
 /* remove an exercise from today's session only (when nothing is logged for it) */
 function removeFromToday(c,sid,bi,ii){const x=inst(c.wk,c.plan,sid,true);if(!x.def||!x.def.blocks[bi])return;x.def.blocks[bi].items.splice(ii,1);
@@ -1526,7 +1570,7 @@ function renderSettings(){
   body.append(accountSection());
   const s3=el("section","sec");s3.append(secH("Backup"));s3.append(el("div","muted","Your data is saved on this device only. Save a backup file now and then."));
   const r=el("div","opt-row");const ex=el("button","btn");ex.type="button";ex.append(ic("download","sm"),document.createTextNode("Save backup"));
-  ex.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot,skills:store.skills,order:store.order,profiles:store.profiles,skip:store.skip,lib:store.lib},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Backup saved to your downloads")});
+  ex.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot,skills:store.skills,order:store.order,profiles:store.profiles,skip:store.skip,lib:store.lib,guide:store.guide},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Backup saved to your downloads")});
   const lab=el("label","btn");lab.htmlFor="importFile";lab.append(ic("upload","sm"),document.createTextNode("Restore"));const inp=el("input");inp.type="file";inp.id="importFile";inp.accept="application/json,.json";inp.hidden=true;
   inp.addEventListener("change",()=>{const file=inp.files&&inp.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(String(rd.result));if(!d||!d.weeks)throw 0;store=normalize(d);save();renderMain();closeSheet();toast("Backup restored")}catch(e){toast("That file isn't a training backup.")}};rd.readAsText(file)});
   r.append(ex,lab,inp);s3.append(r);body.append(s3);
