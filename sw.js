@@ -1,10 +1,12 @@
 // Offline cache for Awoke. On every app change bump VERSION here AND const BUILD in index.html;
 // the app compares BUILD with the copy online and reloads itself when a newer one exists.
-const VERSION = "training-week-v34";
+const VERSION = "training-week-v35";
+const IMG_CACHE = "awoke-ex-img"; // exercise photos: kept across versions
 const APP_FILES = [
   "./",
   "./index.html",
   "./data.js",
+  "./ex-data.js",
   "./config.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -20,7 +22,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== IMG_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -53,6 +55,18 @@ self.addEventListener("fetch", (event) => {
         .then((res) => { const copy = res.clone(); caches.open(VERSION).then((c) => c.put("./index.html", copy)); return res; })
         .catch(() => caches.match("./index.html"))
     );
+    return;
+  }
+
+  // Exercise photos: cache first, saved the first time they're shown so they work offline at the gym.
+  if (url.pathname.indexOf("/ex/") >= 0) {
+    event.respondWith(caches.open(IMG_CACHE).then(async (c) => {
+      const hit = await c.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) c.put(req, res.clone());
+      return res;
+    }));
     return;
   }
 
