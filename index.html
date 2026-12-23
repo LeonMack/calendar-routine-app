@@ -586,7 +586,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=39;
+const BUILD=40;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -1317,13 +1317,23 @@ function renderExPick(){
   const f=$("shFoot");f.hidden=false;const bk=el("button","btn block","Back");bk.type="button";bk.addEventListener("click",()=>openSheet(sheet.back));f.append(bk);
 }
 /* the "add" card on Today: your plan's workouts as quick picks, the usual next one highlighted */
+/* workouts from the Current plan (and your other plans) that the active plan doesn't have, so you can add them too */
+function otherWorkouts(p){const have=new Set(p.work.map(w=>(w.title||"").toLowerCase())),out=[];
+  const add=(w,from)=>{const t=(w.title||"").toLowerCase();if(!t||have.has(t))return;have.add(t);out.push({w,from})};
+  const T=PLANS.current.templates;[["legs",T.legs],["push",T.push],["pull",T.pull],["core",T.core],["intervals",T.intervals],["dist",T.legs.alt]].forEach(([id,t])=>{const x=clone(t);delete x.time;if(id!=="legs")delete x.alt;x.id="cur-"+id;add(x,"Current plan")});
+  (store.profiles||[]).forEach(q=>{if(q!==p)q.work.forEach(w=>add(Object.assign(clone(w),{id:"pw-"+q.id+"-"+w.id}),q.name))});
+  return out}
+function addOther(k,o,date){const def=clone(o.w);const o2=startWorkout(k,o.w.id,date,def);return o2}
 function addCard(p,k,date,empty){const c=el("div","card add-card");const hint=planHint(p,k,date);
   c.append(el("div","hint-l",empty?(hint.length?"Add today's session · your plan suggests "+hint.map(w=>workOf(p,w).title).join(" + "):"Add today's session"):"Add another session"));
   const ch=el("div","add-chips");
-  const ordered=hint.concat(p.work.map(w=>w.id).filter(id=>hint.indexOf(id)<0));
-  ordered.slice(0,empty?8:4).forEach(id=>{const w=workOf(p,id);if(!w)return;const b=el("button","add-chip t-"+(w.type||"lift")+(hint.indexOf(id)>=0?" next":""));b.type="button";b.append(ic("plus","sm"),document.createTextNode(w.title||"Workout"));
+  const seen=new Set(),ordered=hint.concat(p.work.map(w=>w.id).filter(id=>hint.indexOf(id)<0)).filter(id=>{const w=workOf(p,id);if(!w||w.type==="rest")return false;const t=(w.title||"").toLowerCase();if(seen.has(t))return false;seen.add(t);return true});
+  ordered.forEach(id=>{const w=workOf(p,id);const b=el("button","add-chip t-"+(w.type||"lift")+(hint.indexOf(id)>=0?" next":""));b.type="button";b.append(ic("plus","sm"),document.createTextNode(w.title||"Workout"));
     b.addEventListener("click",()=>{const o=startWorkout(k,id,date);renderMain();openSheet({kind:"session",sid:o.sid,week:o.week,plan:k});toast((w.title||"Workout")+" added to "+(keyOf(date)===keyOf(dayStart(new Date()))?"today":fmt(date,{weekday:"long"})))});ch.append(b)});
-  const more=el("button","add-chip");more.type="button";more.append(document.createTextNode(p.work.length>(empty?8:4)?"More…":"Own session…"));more.addEventListener("click",()=>openSheet({kind:"pick",plan:k,date:keyOf(date)}));ch.append(more);
+  const oth=otherWorkouts(p).filter(o=>o.from==="Current plan");
+  oth.forEach(o=>{const b=el("button","add-chip t-"+(o.w.type||"lift"));b.type="button";b.title="From "+o.from;b.append(ic("plus","sm"),document.createTextNode(o.w.title));
+    b.addEventListener("click",()=>{const r=addOther(k,o,date);renderMain();openSheet({kind:"session",sid:r.sid,week:r.week,plan:k});toast(o.w.title+" added")});ch.append(b)});
+  const more=el("button","add-chip");more.type="button";more.append(document.createTextNode("More…"));more.addEventListener("click",()=>openSheet({kind:"pick",plan:k,date:keyOf(date)}));ch.append(more);
   if(!p.work.length){c.append(el("div","muted","Your plan has no workouts yet."));const e=el("button","btn tint","Set up plan");e.type="button";e.addEventListener("click",()=>openSheet({kind:"plan",id:p.id}));c.append(e);return c}
   c.append(ch);return c}
 /* choose what to train on a day: any workout of the active plan, or your own */
@@ -1332,12 +1342,19 @@ function renderPickSheet(){
   sheetEl.className="sheet open";sheetHead(fmt(date,{weekday:"long",day:"numeric",month:"short"}));const body=$("shBody");body.innerHTML="";
   body.append(el("div","muted","Add what you're training on this day. Your plan is only a guide: add anything, any day."));
   const sec=el("section","sec");sec.append(secH(p.name));const rc=el("div","card rows-card");const hint=planHint(p,k,date);
-  p.work.forEach(w=>{const r=el("button","ex-row big t-"+(w.type||"lift"));r.type="button";const t=el("span","tile");t.append(ic(TYPE_ICON[w.type]||"lift"));
+  const seenP=new Set();
+  hint.map(id=>workOf(p,id)).concat(p.work.filter(w=>hint.indexOf(w.id)<0)).forEach(w=>{if(!w)return;const tl=(w.title||"").toLowerCase();if(w.type==="rest"||seenP.has(tl))return;seenP.add(tl);const r=el("button","ex-row big t-"+(w.type||"lift"));r.type="button";const t=el("span","tile");t.append(ic(TYPE_ICON[w.type]||"lift"));
     const cnt=(w.blocks||[]).reduce((a,b)=>a+b.items.length,0);const tx=el("span","pe-tx");tx.append(el("strong",null,w.title||"Workout"),el("span","muted",(TYPE[w.type]||"")+(cnt?" · "+cnt+(cnt===1?" exercise":" exercises"):"")));r.append(t,tx);
     if(hint.indexOf(w.id)>=0)r.append(el("span","pill c","Plan suggests"));
     r.addEventListener("click",()=>{const o=startWorkout(k,w.id,date);renderMain();openSheet({kind:"session",sid:o.sid,week:o.week,plan:k})});rc.append(r)});
   if(!p.work.length)rc.append(el("div","free muted","This plan has no workouts yet."));
   sec.append(rc);body.append(sec);
+  const oth=otherWorkouts(p);const groups={};oth.forEach(o=>(groups[o.from]=groups[o.from]||[]).push(o));
+  Object.keys(groups).forEach(g=>{const s2=el("section","sec");s2.append(secH(g));const r2=el("div","card rows-card");
+    groups[g].forEach(o=>{const w=o.w;const r=el("button","ex-row big t-"+(w.type||"lift"));r.type="button";const t=el("span","tile");t.append(ic(TYPE_ICON[w.type]||"lift"));
+      const cnt=(w.blocks||[]).reduce((a,b)=>a+b.items.length,0);const tx=el("span","pe-tx");tx.append(el("strong",null,w.title),el("span","muted",(TYPE[w.type]||"")+(cnt?" · "+cnt+(cnt===1?" exercise":" exercises"):"")));r.append(t,tx);
+      r.addEventListener("click",()=>{const x=addOther(k,o,date);renderMain();openSheet({kind:"session",sid:x.sid,week:x.week,plan:k})});r2.append(r)});
+    s2.append(r2);body.append(s2)});
   const own=el("button","btn block");own.type="button";own.append(ic("plus","sm"),document.createTextNode("Build my own session"));
   own.addEventListener("click",()=>{const o=startWorkout(k,"own"+uid(),date,{title:"Own session",type:"lift",dur:60,notes:[],blocks:[{h:"Exercises",items:[]}]});renderMain();openSheet({kind:"expick",to:{plan:k,week:o.week,sid:o.sid},back:{kind:"session",sid:o.sid,week:o.week,plan:k}})});
   body.append(own);
