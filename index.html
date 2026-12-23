@@ -578,7 +578,7 @@ const DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunda
 const SHORT=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
 const TYPE={lift:"Lifting",combat:"Combat",run:"Running",skill:"Skills",rest:"Rest"};
 const CYCLE_START=new Date(2026,10,30);
-const BUILD=36;
+const BUILD=37;
 const LS="training-week-v1";
 const PLANS={
  new:{label:"New plan",sessions:D.newSessions},
@@ -682,7 +682,7 @@ function normalize(s){
   return{updatedAt:+s.updatedAt||0,weeks:s.weeks||{},defaults:{new:(s.defaults&&s.defaults.new)||{},current:(s.defaults&&s.defaults.current)||{}},rot:{anchor:(s.rot&&typeof s.rot.anchor==="string")?s.rot.anchor:null,shifts:(s.rot&&Array.isArray(s.rot.shifts))?s.rot.shifts.filter(x=>x&&typeof x.from==="string"&&typeof x.anchor==="string"):[]},
     skills:{lv:(sk.lv&&typeof sk.lv==="object")?sk.lv:Object.assign({},sd.lv),active:Array.isArray(sk.active)?sk.active.slice(0,3):sd.active.slice(),hist:Array.isArray(sk.hist)?sk.hist:[]},
     order:(s.order&&typeof s.order==="object")?s.order:{},
-    profiles:Array.isArray(s.profiles)?s.profiles.map(normProfile).filter(Boolean):[],skip:(s.skip&&typeof s.skip==="object")?s.skip:{},lib:Array.isArray(s.lib)?s.lib.filter(x=>typeof x==="string"):[],guide:(s.guide&&typeof s.guide==="object")?s.guide:{}}
+    profiles:Array.isArray(s.profiles)?s.profiles.map(normProfile).filter(Boolean):[],skip:(s.skip&&typeof s.skip==="object")?s.skip:{},lib:Array.isArray(s.lib)?s.lib.filter(x=>typeof x==="string"):[],guide:(s.guide&&typeof s.guide==="object")?s.guide:{},mig:+s.mig||0}
 }
 let store=normalize({});
 try{const s=JSON.parse(localStorage.getItem(LS)||"null");if(s&&s.weeks)store=normalize(s)}catch(e){}
@@ -818,6 +818,9 @@ function startWorkout(k,wid,date,def){const p=profOf(k),w=def||clone(workOf(p,wi
   const i=inst(wk,k,sid,true);i.def=w;i.wid=wid;i.at=Date.now();save();return {sid,week:monday(date)}}
 function skipToday(k,date){const key=keyOf(date);store.skip=store.skip||{};store.skip[k]=store.skip[k]||{};store.skip[k][key]=(store.skip[k][key]||0)+1;save()}
 
+/* one-time move to the plan manager: the built-in plan you use becomes your own editable plan and is made active.
+   Nothing is deleted: the built-in plans stay selectable and their logs keep showing. */
+if(!store.mig){if(!store.profiles.length&&PLANS[view.plan]){const np=profFromBuiltin(view.plan);store.profiles.push(np);setPlan("p:"+np.id)}store.mig=1;save()}
 /* every exercise the app knows: your plans, the built-in plans, skills, and anything you've logged */
 function exLibrary(){const m=new Map();const add=(n,t)=>{n=String(n||"").trim();if(n&&!m.has(n.toLowerCase()))m.set(n.toLowerCase(),{n,t:t||""})};
   (store.profiles||[]).forEach(p=>p.work.forEach(w=>(w.blocks||[]).forEach(b=>b.items.forEach(it=>add(it.n,it.t)))));
@@ -1570,7 +1573,7 @@ function renderSettings(){
   body.append(accountSection());
   const s3=el("section","sec");s3.append(secH("Backup"));s3.append(el("div","muted","Your data is saved on this device only. Save a backup file now and then."));
   const r=el("div","opt-row");const ex=el("button","btn");ex.type="button";ex.append(ic("download","sm"),document.createTextNode("Save backup"));
-  ex.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot,skills:store.skills,order:store.order,profiles:store.profiles,skip:store.skip,lib:store.lib,guide:store.guide},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Backup saved to your downloads")});
+  ex.addEventListener("click",()=>{const blob=new Blob([JSON.stringify({app:"training-week",v:1,saved:new Date().toISOString(),weeks:store.weeks,defaults:store.defaults,rot:store.rot,skills:store.skills,order:store.order,profiles:store.profiles,skip:store.skip,lib:store.lib,guide:store.guide,mig:store.mig},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="training-backup-"+keyOf(new Date())+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast("Backup saved to your downloads")});
   const lab=el("label","btn");lab.htmlFor="importFile";lab.append(ic("upload","sm"),document.createTextNode("Restore"));const inp=el("input");inp.type="file";inp.id="importFile";inp.accept="application/json,.json";inp.hidden=true;
   inp.addEventListener("change",()=>{const file=inp.files&&inp.files[0];if(!file)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(String(rd.result));if(!d||!d.weeks)throw 0;store=normalize(d);save();renderMain();closeSheet();toast("Backup restored")}catch(e){toast("That file isn't a training backup.")}};rd.readAsText(file)});
   r.append(ex,lab,inp);s3.append(r);body.append(s3);
